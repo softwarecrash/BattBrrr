@@ -64,6 +64,7 @@ void WiFiManager::startConnectAttempt() {
   }
   _connectPhase = ConnectPhase::SSID0;
   _connectStart = millis();
+  _freshFailure.store(false);
 }
 
 WiFiManager::AttemptResult WiFiManager::processConnectAttempt() {
@@ -74,30 +75,13 @@ WiFiManager::AttemptResult WiFiManager::processConnectAttempt() {
   }
 
   const unsigned long now = millis();
+  // WiFi.status() can still describe the previous attempt while scanning.
+  const unsigned long elapsed = now - _connectStart;
   const wl_status_t st = WiFi.status();
-  if ((st == WL_NO_SSID_AVAIL || st == WL_CONNECT_FAILED) &&
-      (now - _connectStart) >= kFastFailNoApMs) {
-    _lastFailNoAp = true;
-    _connectStart = 0;
-  }
-
-  if (_connectStart == 0) {
-    if (_connectPhase == ConnectPhase::SSID0) {
-      const char* ssid1 = settings.get.wifiSsid1();
-      const char* pass1 = settings.get.wifiPass1();
-      if (ssid1 && *ssid1) {
-        WiFi.begin(ssid1, pass1);
-        _connectPhase = ConnectPhase::SSID1;
-        _connectStart = now;
-        return AttemptResult::InProgress;
-      }
-    }
-
-    _connectPhase = ConnectPhase::IDLE;
-    return AttemptResult::Failed;
-  }
-
-  if (now - _connectStart < kConnectTimeoutMs) return AttemptResult::InProgress;
+  const bool failed = elapsed >= kFastFailNoApMs && _freshFailure.load() &&
+                      (st == WL_NO_SSID_AVAIL || st == WL_CONNECT_FAILED);
+  if (!failed && elapsed < kConnectTimeoutMs) return AttemptResult::InProgress;
+  if (failed) _lastFailNoAp = true;
 
   if (_connectPhase == ConnectPhase::SSID0) {
     const char* ssid1 = settings.get.wifiSsid1();
@@ -105,7 +89,8 @@ WiFiManager::AttemptResult WiFiManager::processConnectAttempt() {
     if (ssid1 && *ssid1) {
       WiFi.begin(ssid1, pass1);
       _connectPhase = ConnectPhase::SSID1;
-      _connectStart = now;
+      _connectStart = millis();
+      _freshFailure.store(false);
       return AttemptResult::InProgress;
     }
   }
@@ -143,6 +128,12 @@ void WiFiManager::startAP() {
 }
 
 void WiFiManager::begin() {
+  // Only this manager should schedule retries while the setup AP is active.
+  WiFi.setAutoReconnect(false);
+  WiFi.onEvent([this](WiFiEvent_t, WiFiEventInfo_t info) {
+    const auto reason = info.wifi_sta_disconnected.reason;
+    _freshFailure.store(reason == WIFI_REASON_NO_AP_FOUND || reason == WIFI_REASON_AUTH_FAIL);
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   _apMode = false;
   _tries = 0;
   _lastTry = 0;
@@ -163,6 +154,16 @@ void WiFiManager::begin() {
 void WiFiManager::loop() {
   if (_apMode) {
     dns.processNextRequest();
+    if (WiFi.softAPgetStationNum() > 0) {
+      // A setup client can join during an attempt, including the fallback SSID.
+      if (_connectPhase != ConnectPhase::IDLE) {
+        WiFi.disconnect(false, false);
+        _connectPhase = ConnectPhase::IDLE;
+        _lastTry = millis();
+        webSerial.println("[WiFi] Paused reconnect for setup client");
+      }
+      return;
+    }
   }
 
   if (WiFi.status() == WL_CONNECTED) {
@@ -184,9 +185,6 @@ void WiFiManager::loop() {
   }
 
   const unsigned long now = millis();
-  if (_apMode && _lastFailNoAp && (now - _lastTry) < kApRetryIntervalMs) {
-    return;
-  }
   if (_connectPhase != ConnectPhase::IDLE) {
     AttemptResult res = processConnectAttempt();
     if (res == AttemptResult::Connected) {
@@ -201,14 +199,14 @@ void WiFiManager::loop() {
       if (!_apMode && (_lastFailNoAp || _tries >= kMaxTriesBeforeAp)) {
         webSerial.println("[WiFi] Switching to AP mode");
         startAP();
+      } else {
+        WiFi.disconnect(false, false);
       }
     }
     return;
   }
 
-  const unsigned long retryInterval = _apMode ? kApRetryIntervalMs : kRetryIntervalMs;
-  if (now - _lastTry < retryInterval) return;
-  if (_apMode && WiFi.softAPgetStationNum() > 0) return;
+  if (now - _lastTry < kRetryIntervalMs) return;
   _lastTry = now;
 
   if (!_apMode && _tries >= kMaxTriesBeforeAp) {

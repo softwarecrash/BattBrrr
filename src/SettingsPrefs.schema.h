@@ -92,8 +92,12 @@
   X(STRING, "mqtt",      "mqttBaseTopic",      mqttBaseTopic,    "battbrrr",      0,     0) \
   X(UINT16, "mqtt",      "mqttKeepaliveS",     mqttKeepaliveS,   30,              5,   600) \
   X(UINT16, "mqtt",      "mqttPublishS",       mqttPublishS,     5,               1,  3600) \
-  X(BOOL,   "mqtt",      "mqttRetain",         mqttRetain,       false,           0,     0) \
   \
+  /* Optional heating permission from a numeric MQTT value */ \
+  X(STRING, "bms", "bmsHeatTopic", bmsHeatTopic, "" , 0, 0) \
+  X(STRING, "bms", "bmsHeatPath", bmsHeatPath, "" , 0, 0) \
+  X(FLOAT, "bms", "bmsHeatOn", bmsHeatOn, 6.0, -100000, 100000) \
+  X(FLOAT, "bms", "bmsHeatOff", bmsHeatOff, 2.0, -100000, 100000) \
   /* ---- BMS section ---- */ \
   X(BOOL,   "bms",       "bmsEnable",         bmsEnable,        false,           0,     0) \
   X(STRING, "bms",       "bmsStateTopic",      bmsStateTopic,    "",              0,     0) \

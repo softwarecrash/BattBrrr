@@ -6,7 +6,6 @@
 
 #include "HeaterController.h"
 #include "MqttBridge.h"
-#include "OtaManager.h"
 #include "PidAutotune.h"
 #include "SettingsPrefs.h"
 #include "StatusPayload.h"
@@ -20,7 +19,6 @@ extern WiFiManager wifiManager;
 extern TempManager tempManager;
 extern HeaterController heater;
 extern MqttBridge mqtt;
-extern OtaManager otaManager;
 extern PidAutotune autotune;
 
 static void scheduleRestart(uint32_t delayMs);
@@ -113,10 +111,10 @@ static void scheduleRestart(uint32_t delayMs) {
   args.name = "bh_restart";
 
   if (esp_timer_create(&args, &t) == ESP_OK && t) {
-    esp_timer_start_once(t, static_cast<uint64_t>(delayMs) * 1000ULL);
-  } else {
-    ESP.restart();
+    if (esp_timer_start_once(t, static_cast<uint64_t>(delayMs) * 1000ULL) == ESP_OK) return;
+    esp_timer_delete(t);
   }
+  ESP.restart();
 }
 
 WebServerHandler::WebServerHandler(AsyncWebServer& s) : server(s) {}
@@ -221,8 +219,11 @@ void WebServerHandler::handleConfigGet(AsyncWebServerRequest* req) {
   doc["mqttBaseTopic"] = settings.get.mqttBaseTopic();
   doc["mqttKeepaliveS"] = settings.get.mqttKeepaliveS();
   doc["mqttPublishS"] = settings.get.mqttPublishS();
-  doc["mqttRetain"] = settings.get.mqttRetain();
 
+  doc["bmsHeatTopic"] = settings.get.bmsHeatTopic();
+  doc["bmsHeatPath"] = settings.get.bmsHeatPath();
+  doc["bmsHeatOn"] = settings.get.bmsHeatOn();
+  doc["bmsHeatOff"] = settings.get.bmsHeatOff();
   doc["bmsStateTopic"] = settings.get.bmsStateTopic();
   doc["bmsTempTopic"] = settings.get.bmsTempTopic();
   doc["bmsStatePath"] = settings.get.bmsStatePath();
@@ -252,6 +253,15 @@ void WebServerHandler::handleConfigPost(AsyncWebServerRequest* req, const String
   JsonDocument doc;
   if (deserializeJson(doc, body)) {
     req->send(400, "application/json", "{\"success\":false}");
+    return;
+  }
+
+  const String heatTopic = doc["bmsHeatTopic"] | String(settings.get.bmsHeatTopic());
+  const float heatOn = doc["bmsHeatOn"] | settings.get.bmsHeatOn();
+  const float heatOff = doc["bmsHeatOff"] | settings.get.bmsHeatOff();
+  if (heatTopic.length() && (!(heatOn > heatOff) || heatOn > 100000 || heatOff < -100000 ||
+                             heatTopic.indexOf('#') >= 0 || heatTopic.indexOf('+') >= 0)) {
+    req->send(400, "application/json", "{\"success\":false,\"error\":\"Invalid BMS heating trigger\"}");
     return;
   }
 
@@ -341,8 +351,11 @@ void WebServerHandler::handleConfigPost(AsyncWebServerRequest* req, const String
   APPLY_IF("mqttBaseTopic", settings.set.mqttBaseTopic(v.as<String>()));
   APPLY_IF("mqttKeepaliveS", settings.set.mqttKeepaliveS(v.as<uint16_t>()));
   APPLY_IF("mqttPublishS", settings.set.mqttPublishS(v.as<uint16_t>()));
-  APPLY_IF("mqttRetain", settings.set.mqttRetain(v.as<bool>()));
 
+  APPLY_IF("bmsHeatTopic", settings.set.bmsHeatTopic(v.as<String>()));
+  APPLY_IF("bmsHeatPath", settings.set.bmsHeatPath(v.as<String>()));
+  APPLY_IF("bmsHeatOn", settings.set.bmsHeatOn(v.as<float>()));
+  APPLY_IF("bmsHeatOff", settings.set.bmsHeatOff(v.as<float>()));
   APPLY_IF("bmsStateTopic", settings.set.bmsStateTopic(v.as<String>()));
   APPLY_IF("bmsTempTopic", settings.set.bmsTempTopic(v.as<String>()));
   APPLY_IF("bmsStatePath", settings.set.bmsStatePath(v.as<String>()));
@@ -550,6 +563,8 @@ void WebServerHandler::begin() {
     doc["ip"] = wifiManager.isApMode() ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
     doc["rssi"] = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     doc["version"] = STRVERSION;
+    doc["chip"] = ESP.getChipModel();
+    doc["variant"] = BUILD_VARIANT;
 
     String out;
     serializeJson(doc, out);
@@ -715,31 +730,6 @@ void WebServerHandler::begin() {
       }
     }
   );
-
-  server.on("/api/ota/github/check", HTTP_POST, [&](AsyncWebServerRequest* req) {
-    if (!wifiManager.isApMode()) {
-      if (!isAuthorized(req)) return req->requestAuthentication();
-    }
-    String error;
-    const bool ok = otaManager.startGithubCheck(&error);
-    req->send(ok ? 200 : 400, "application/json", ok ? "{\"success\":true}" : "{\"success\":false}");
-  });
-
-  server.on("/api/ota/github/update", HTTP_POST, [&](AsyncWebServerRequest* req) {
-    if (!wifiManager.isApMode()) {
-      if (!isAuthorized(req)) return req->requestAuthentication();
-    }
-    String error;
-    const bool ok = otaManager.startGithubUpdate(&error);
-    req->send(ok ? 200 : 400, "application/json", ok ? "{\"success\":true}" : "{\"success\":false}");
-  });
-
-  server.on("/api/ota/github/status", HTTP_GET, [&](AsyncWebServerRequest* req) {
-    if (!wifiManager.isApMode()) {
-      if (!isAuthorized(req)) return req->requestAuthentication();
-    }
-    req->send(200, "application/json", otaManager.buildGithubStatusJson());
-  });
 
   server.on("/api/heater/autotune/status", HTTP_GET, [&](AsyncWebServerRequest* req) {
     if (!wifiManager.isApMode()) {

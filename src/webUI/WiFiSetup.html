@@ -74,6 +74,9 @@
         <button type="button" class="btn btn-outline" onclick="location.href='/'">Back</button>
       </div>
     </form>
+    <p id="reconnect" hidden>Reconnect to your Wi-Fi, then open
+      <a id="configLink"></a> if this page does not redirect automatically.
+    </p>
   </div>
 
   <div id="toast"><span id="toast-icon">i</span><span id="toast-msg">Placeholder</span></div>
@@ -232,23 +235,33 @@
           const staticIp = document.getElementById("ip").value.trim();
           const host = staticIp || (devName.toLowerCase() + ".local");
           const target = "http://" + host + "/config";
-          const checkUrl = "http://" + host + "/info.json";
+          const link = document.getElementById("configLink");
+          link.href = target;
+          link.textContent = target;
+          document.getElementById("reconnect").hidden = false;
 
           const form = document.getElementById("wifiForm");
           Array.from(form.elements).forEach(el => el.disabled = true);
 
-          let tries = 0;
-          const maxTries = 60;
-          const tick = async () => {
-            tries++;
-            try {
-              const r = await fetch(checkUrl, { cache: "no-store" });
-              if (r.ok) {
-                location.href = target;
-                return;
-              }
-            } catch {}
-            if (tries < maxTries) setTimeout(tick, 1000);
+          // The setup AP and the LAN have different origins. Loading the public
+          // logo needs no CORS access to the authenticated device API.
+          const deadline = Date.now() + 60000;
+          const tick = () => {
+            if (Date.now() >= deadline) return;
+            const probe = new Image();
+            const timeout = setTimeout(retry, 3000);
+            function retry() {
+              clearTimeout(timeout);
+              probe.onload = probe.onerror = null;
+              probe.removeAttribute("src");
+              setTimeout(tick, 1000);
+            }
+            probe.onerror = retry;
+            probe.onload = () => {
+              clearTimeout(timeout);
+              location.href = target;
+            };
+            probe.src = "http://" + host + "/logo.svg?setup=" + Date.now();
           };
           setTimeout(tick, 1000);
         }

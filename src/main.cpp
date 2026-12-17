@@ -4,7 +4,6 @@
 
 #include "HeaterController.h"
 #include "MqttBridge.h"
-#include "OtaManager.h"
 #include "PidAutotune.h"
 #include "SettingsPrefs.h"
 #include "TempManager.h"
@@ -19,7 +18,6 @@ WebServerHandler web(server);
 TempManager tempManager;
 HeaterController heater;
 MqttBridge mqtt;
-OtaManager otaManager;
 PidAutotune autotune;
 
 void setup() {
@@ -36,7 +34,6 @@ void setup() {
   heater.begin(settings);
   mqtt.begin(settings, heater, tempManager);
   mqtt.setAutotune(&autotune);
-  otaManager.begin();
   autotune.begin(settings, heater);
   web.begin();
 
@@ -50,5 +47,4 @@ void loop() {
   mqtt.loop(nowMs);
   autotune.loop(nowMs, tempManager);
   heater.loop(nowMs, tempManager, mqtt);
-  otaManager.loop(nowMs);
 }

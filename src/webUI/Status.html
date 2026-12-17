@@ -242,7 +242,7 @@
         const j = await r.json();
 
         const ctrl = j.controller || {};
-        currentEnabled = !!ctrl.enabled;
+        currentEnabled = ctrl.configured_enabled ?? !!ctrl.enabled;
         currentMode = ctrl.mode || "IDLE";
 
         const faults = j.faults || {};
@@ -276,8 +276,8 @@
         document.getElementById("sourceValue").textContent = ctrl.using_bms ? "BMS" : "DS18B20";
 
         const badge = document.getElementById("enabledBadge");
-        badge.textContent = currentEnabled ? "ENABLED" : "DISABLED";
-        badge.className = "badge " + (currentEnabled ? "ok" : "warn");
+        badge.textContent = currentEnabled && ctrl.inhibit_reason === "bms_trigger" ? "BLOCKED BY BMS TRIGGER" : (ctrl.enabled ? "ENABLED" : "DISABLED");
+        badge.className = "badge " + (ctrl.enabled ? "ok" : "warn");
 
         const mqtt = j.mqtt || {};
         document.getElementById("mqttValue").textContent =

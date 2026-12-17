@@ -7,7 +7,7 @@
 - Safety layer with hard cutoffs, plausibility checks, stuck-on detection, and thermal runaway protection
 - MQTT status/events and command topics (plus BMS mode/temperature inputs)
 - Web UI for status, configuration, tools, and OTA
-- Manual OTA upload + GitHub OTA release updater
+- Manual OTA upload
 - PID Autotune (minutes-scale, non-blocking, conservative by default)
 - No blocking delay loops
 
@@ -28,7 +28,7 @@
 ## Web UI
 - Status: live temps, mode, target, output, faults, Wi-Fi/MQTT, tools
 - Config: all settings, conditional sections, import/export
-- OTA: manual upload and GitHub release update
+- OTA: manual upload
 - PID Autotune: start/abort, progress, result, save
 
 ## Control Modes
@@ -59,6 +59,7 @@ Base topic: `mqttBaseTopic` (default `battbrrr`).
 
 | Direction | Topic | Payload | Notes |
 |---|---|---|---|
+| Publish | `<base>/alive` | `true` / `false` | The only retained topic. True on connect and each status interval. False on clean disconnect or via the broker's Last Will after connection loss. |
 | Publish | `<base>/heater/state` | JSON | temps, roles, mode, enabled, target, output, faults, wifi/mqtt, uptime |
 | Publish | `<base>/heater/state/...` | values | Flattened per-field topics (mirrors JSON tree) |
 | Publish | `<base>/heater/event` | JSON | `{type, detail, ts_ms}` |
@@ -85,10 +86,14 @@ Base topic: `mqttBaseTopic` (default `battbrrr`).
 
 ### BMS Inputs (MQTT)
 Configured via UI:
+Enable MQTT and BMS Inputs. For a charge current trigger, set `bmsHeatTopic` to an exact topic such as `battery/current`. Send a number in amps or set `bmsHeatPath` to `data.current` for `{"data":{"current":6}}`. Leave the topic empty to disable the trigger.
+
+Heating is permitted at or above `bmsHeatOn` (default 6) and stopped at or below `bmsHeatOff` (default 2). Between thresholds the previous permission holds. Temperature control still determines demand. The trigger applies to all modes including frost protection and manual operation. Startup, configuration reload, invalid data and timeout block heating until the start threshold is reached again.
+
 - `bmsStateTopic` -> maps `charge/discharge/idle` to modes
 - `bmsTempTopic` -> optional temperature fallback
 - Optional JSON paths (dot notation): `bmsStatePath`, `bmsTempPath`
-- Timeout: `bmsTimeoutS` (max age in seconds for last received BMS state/temp)
+- `bmsTimeoutS` sets the maximum age in seconds for each input independently.
 
 ## GPIO Notes
 - Heater output pin must be a valid ESP32 output pin

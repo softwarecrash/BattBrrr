@@ -61,6 +61,7 @@ private:
   enum class InhibitReason : uint8_t {
     NONE = 0,
     CTRL_DISABLED,
+    BMS_TRIGGER,
     CTRL_FAULT,
     NO_CONTROL_TEMP,
     PID_DEADBAND,
@@ -152,7 +153,7 @@ private:
   float computeOutputPid(uint32_t nowMs, float targetC, float tempC);
   float computeOutputHysteresis(float targetC, float tempC);
   float clampOutput(float pct) const;
-  void updateOutput(uint32_t nowMs, float desiredPct);
+  void updateOutput(uint32_t nowMs, float desiredPct, bool forceOff = false);
   void updateFaults(uint32_t nowMs, TempManager& temps, MqttBridge& mqtt);
   void pushRunawaySample(uint32_t nowMs, float tempC);
   bool isConfigValid() const;

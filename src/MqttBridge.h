@@ -27,6 +27,7 @@ public:
   uint32_t lastRxMs() const;
   uint32_t lastConnectMs() const;
 
+  bool bmsHeatAllowed();
   bool bmsTempValid(uint32_t nowMs) const;
   float bmsTempC() const;
   bool bmsModeValid(uint32_t nowMs) const;
@@ -36,6 +37,7 @@ public:
   void publishEvent(const String& type, const String& detail);
 
 private:
+  void disconnectWithStatus();
   void connectIfNeeded(uint32_t nowMs);
   void handleMessage(char* topic, uint8_t* payload, unsigned int length);
   void subscribeTopics();
@@ -66,7 +68,12 @@ private:
   String _baseTopic;
   uint16_t _keepaliveS;
   uint16_t _publishIntervalS;
-  bool _retain;
+  String _bmsHeatTopic;
+  String _bmsHeatPath;
+  float _bmsHeatOn = 6.0f;
+  float _bmsHeatOff = 2.0f;
+  bool _heatAllowed = false;
+  uint32_t _lastHeatMs = 0;
   bool _bmsEnable;
 
   String _bmsStateTopic;

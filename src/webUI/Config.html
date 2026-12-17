@@ -16,403 +16,437 @@
     </div>
 
     <form id="configForm" class="panel">
-      <div class="panel-title">General</div>
+      <label class="expert-toggle" for="expertMode">
+        Expert mode
+        <input type="checkbox" id="expertMode" role="switch" autocomplete="off" />
+      </label>
 
-      <label for="deviceName">Device Name</label>
-      <input type="text" id="deviceName" autocomplete="off" />
+      <details open>
+        <summary>General</summary>
+        <label for="deviceName">Device Name</label>
+        <input type="text" id="deviceName" autocomplete="off" />
 
-      <label for="enabled">Controller Enabled</label>
-      <select id="enabled">
-        <option value="1">Enabled</option>
-        <option value="0">Disabled</option>
-      </select>
+        <label for="enabled">Controller Enabled</label>
+        <select id="enabled">
+          <option value="1">Enabled</option>
+          <option value="0">Disabled</option>
+        </select>
 
-      <label for="mode">Default Mode</label>
-      <select id="mode">
-        <option value="0">IDLE</option>
-        <option value="1">CHARGE</option>
-        <option value="2">DISCHARGE</option>
-        <option value="3">FROST_PROTECT</option>
-        <option value="4">MANUAL</option>
-      </select>
+        <label for="mode">Default Mode</label>
+        <select id="mode">
+          <option value="0">IDLE</option>
+          <option value="1">CHARGE</option>
+          <option value="2">DISCHARGE</option>
+          <option value="3">FROST_PROTECT</option>
+          <option value="4">MANUAL</option>
+        </select>
+      </details>
 
-      <label for="frostEnable">Frost Protect Enabled</label>
-      <select id="frostEnable">
-        <option value="1">Enabled</option>
-        <option value="0">Disabled</option>
-      </select>
+      <details>
+        <summary>Temperatures</summary>
+        <label for="targetIdleC">Target IDLE (C)</label>
+        <input type="number" id="targetIdleC" step="0.1" />
 
-      <div class="detailSplitter">Targets and Limits</div>
+        <label for="targetChargeC">Target CHARGE (C)</label>
+        <input type="number" id="targetChargeC" step="0.1" />
 
-      <label for="targetIdleC">Target IDLE (C)</label>
-      <input type="number" id="targetIdleC" step="0.1" />
+        <label for="targetDischargeC">Target DISCHARGE (C)</label>
+        <input type="number" id="targetDischargeC" step="0.1" />
 
-      <label for="targetChargeC">Target CHARGE (C)</label>
-      <input type="number" id="targetChargeC" step="0.1" />
+        <label for="frostEnable">Frost Protect Enabled</label>
+        <select id="frostEnable">
+          <option value="1">Enabled</option>
+          <option value="0">Disabled</option>
+        </select>
 
-      <label for="targetDischargeC">Target DISCHARGE (C)</label>
-      <input type="number" id="targetDischargeC" step="0.1" />
-
-      <label for="targetFrostC">Target FROST (C)</label>
-      <input type="number" id="targetFrostC" step="0.1" />
-
-      <label for="maxTempC">Max Temp Cutoff (C)</label>
-      <input type="number" id="maxTempC" step="0.1" />
-
-      <label for="maxOutputPct">Max Output (%)</label>
-      <input type="number" id="maxOutputPct" step="1" />
-
-      <label for="manualOutputPct">Manual Output (%)</label>
-      <input type="number" id="manualOutputPct" step="1" />
-
-      <div class="detailSplitter">Control</div>
-
-      <label for="algorithm">Algorithm</label>
-      <select id="algorithm">
-        <option value="0">PID</option>
-        <option value="1">Hysteresis</option>
-      </select>
-
-      <div class="section collapse" data-show-when="algorithm:0">
-        <div class="section-title">PID Settings</div>
-        <div class="input-row">
-          <div>
-            <label for="pidKp">PID Kp</label>
-            <input type="text" id="pidKp" inputmode="decimal" />
-          </div>
-          <div>
-            <label for="pidKi">PID Ki</label>
-            <input type="text" id="pidKi" inputmode="decimal" />
-          </div>
+        <div data-show-when="frostEnable:1">
+          <label for="targetFrostC">Target FROST (C)</label>
+          <input type="number" id="targetFrostC" step="0.1" />
         </div>
-        <div class="input-row">
-          <div>
-            <label for="pidKd">PID Kd</label>
-            <input type="text" id="pidKd" inputmode="decimal" />
-          </div>
-          <div>
-            <label for="pidIntegralLimit">PID Integral Limit</label>
-            <input type="text" id="pidIntegralLimit" inputmode="decimal" />
-          </div>
+      </details>
+
+      <details>
+        <summary>Heating</summary>
+        <label for="heaterOutPin">Heater Output Pin</label>
+        <input type="number" id="heaterOutPin" step="1" />
+
+        <label for="algorithm">Algorithm</label>
+        <select id="algorithm">
+          <option value="0">PID</option>
+          <option value="1">Hysteresis</option>
+        </select>
+
+        <label for="maxOutputPct">Max Output (%)</label>
+        <input type="number" id="maxOutputPct" step="1" />
+
+        <div data-show-when="mode:4">
+          <label for="manualOutputPct">Manual Output (%)</label>
+          <input type="number" id="manualOutputPct" step="1" />
         </div>
-        <label for="pidDerivFilter">PID Derivative Filter (0..1)</label>
-        <input type="text" id="pidDerivFilter" inputmode="decimal" />
-      </div>
 
-      <div class="section collapse" data-show-when="algorithm:1">
-        <div class="section-title">Hysteresis Settings</div>
-        <div class="input-row">
-          <div>
-            <label for="hystOnDelta">Hysteresis ON Delta (C)</label>
-            <input type="number" id="hystOnDelta" step="0.1" />
-          </div>
-          <div>
-            <label for="hystOffDelta">Hysteresis OFF Delta (C)</label>
-            <input type="number" id="hystOffDelta" step="0.1" />
-          </div>
-        </div>
-      </div>
-
-      <div class="detailSplitter">Output</div>
-
-      <label for="heaterOutPin">Heater Output Pin</label>
-      <input type="number" id="heaterOutPin" step="1" />
-
-      <label for="heaterOutInvert">Output Invert</label>
-      <select id="heaterOutInvert">
-        <option value="0">Normal</option>
-        <option value="1">Inverted</option>
-      </select>
-
-      <label for="heaterOutType">Output Type</label>
-      <select id="heaterOutType">
-        <option value="0">PWM</option>
-        <option value="1">Window</option>
-      </select>
-
-      <div class="section collapse" data-show-when="heaterOutType:0">
-        <div class="section-title">PWM Settings</div>
-        <div class="input-row">
-          <div>
-            <label for="pwmFreq">PWM Frequency (Hz)</label>
-            <input type="number" id="pwmFreq" step="1" />
-          </div>
-          <div>
-            <label for="pwmResolution">PWM Resolution (bits)</label>
-            <input type="number" id="pwmResolution" step="1" />
-          </div>
-        </div>
-      </div>
-
-      <div class="section collapse" data-show-when="heaterOutType:1">
-        <div class="section-title">Windowed Output Settings</div>
-        <label for="windowMs">Window Size (ms)</label>
-        <input type="number" id="windowMs" step="1" />
-
-        <div class="input-row">
-          <div>
-            <label for="minOnMs">Min ON (ms)</label>
-            <input type="number" id="minOnMs" step="1" />
-          </div>
-          <div>
-            <label for="minOffMs">Min OFF (ms)</label>
-            <input type="number" id="minOffMs" step="1" />
-          </div>
-        </div>
-      </div>
-
-      <div class="detailSplitter">Sensors</div>
-
-      <label for="oneWirePin">OneWire Pin</label>
-      <input type="number" id="oneWirePin" step="1" />
-
-      <div class="input-row">
-        <div>
-          <label for="sensorPollMs">Poll Interval (ms)</label>
-          <input type="number" id="sensorPollMs" step="1" />
-        </div>
-        <div>
-          <label for="sensorFailCount">Fail Count</label>
-          <input type="number" id="sensorFailCount" step="1" />
-        </div>
-      </div>
-      <label for="sensorRescanMin">Rescan Interval (min)</label>
-      <input type="number" id="sensorRescanMin" step="1" />
-
-      <div class="detailSplitter">Sensor Roles</div>
-      <div id="sensorConfigList" class="sensor-list"></div>
-
-      <div class="detailSplitter">GPIO Inputs</div>
-
-      <div class="section">
-        <div class="section-title">Enable Input</div>
-        <label for="enableInPin">Enable Input Pin</label>
-        <input type="number" id="enableInPin" step="1" />
-        <div class="section-body collapse" data-show-when="enableInPin:enabled">
+        <div class="section collapse" data-show-when="expertMode:1,algorithm:0">
+          <div class="section-title">PID Settings</div>
           <div class="input-row">
             <div>
-              <label for="enableInPull">Enable Pull</label>
-              <select id="enableInPull">
-                <option value="0">none</option>
-                <option value="1">pullup</option>
-                <option value="2">pulldown</option>
-              </select>
+              <label for="pidKp">PID Kp</label>
+              <input type="text" id="pidKp" inputmode="decimal" />
             </div>
             <div>
-              <label for="enableInActive">Enable Active</label>
-              <select id="enableInActive">
-                <option value="0">active_high</option>
-                <option value="1">active_low</option>
-              </select>
+              <label for="pidKi">PID Ki</label>
+              <input type="text" id="pidKi" inputmode="decimal" />
             </div>
           </div>
-          <label for="enableInDebounce">Enable Debounce (ms)</label>
-          <input type="number" id="enableInDebounce" step="1" />
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-title">Mode Input</div>
-        <label for="modeInPin">Mode Input Pin</label>
-        <input type="number" id="modeInPin" step="1" />
-        <div class="section-body collapse" data-show-when="modeInPin:enabled">
           <div class="input-row">
             <div>
-              <label for="modeInPull">Mode Pull</label>
-              <select id="modeInPull">
-                <option value="0">none</option>
-                <option value="1">pullup</option>
-                <option value="2">pulldown</option>
-              </select>
+              <label for="pidKd">PID Kd</label>
+              <input type="text" id="pidKd" inputmode="decimal" />
             </div>
             <div>
-              <label for="modeInActive">Mode Active</label>
-              <select id="modeInActive">
-                <option value="0">active_high</option>
-                <option value="1">active_low</option>
-              </select>
+              <label for="pidIntegralLimit">PID Integral Limit</label>
+              <input type="text" id="pidIntegralLimit" inputmode="decimal" />
             </div>
           </div>
-          <label for="modeInDebounce">Mode Debounce (ms)</label>
-          <input type="number" id="modeInDebounce" step="1" />
+          <label for="pidDerivFilter">PID Derivative Filter (0..1)</label>
+          <input type="text" id="pidDerivFilter" inputmode="decimal" />
         </div>
-      </div>
 
-      <div class="section">
-        <div class="section-title">Manual Override Input</div>
-        <label for="manualInPin">Manual Override Pin</label>
-        <input type="number" id="manualInPin" step="1" />
-        <div class="section-body collapse" data-show-when="manualInPin:enabled">
+        <div class="section collapse" data-show-when="algorithm:1">
+          <div class="section-title">Hysteresis Settings</div>
           <div class="input-row">
             <div>
-              <label for="manualInPull">Manual Pull</label>
-              <select id="manualInPull">
-                <option value="0">none</option>
-                <option value="1">pullup</option>
-                <option value="2">pulldown</option>
-              </select>
+              <label for="hystOnDelta">Hysteresis ON Delta (C)</label>
+              <input type="number" id="hystOnDelta" step="0.1" />
             </div>
             <div>
-              <label for="manualInActive">Manual Active</label>
-              <select id="manualInActive">
-                <option value="0">active_high</option>
-                <option value="1">active_low</option>
-              </select>
+              <label for="hystOffDelta">Hysteresis OFF Delta (C)</label>
+              <input type="number" id="hystOffDelta" step="0.1" />
             </div>
           </div>
-          <label for="manualInDebounce">Manual Debounce (ms)</label>
-          <input type="number" id="manualInDebounce" step="1" />
         </div>
-      </div>
 
-      <div class="detailSplitter">Safety</div>
+        <div data-show-when="expertMode:1">
+          <label for="heaterOutInvert">Output Invert</label>
+          <select id="heaterOutInvert">
+            <option value="0">Normal</option>
+            <option value="1">Inverted</option>
+          </select>
 
-      <label for="maxDeltaC">Plausibility Delta (C)</label>
-      <input type="number" id="maxDeltaC" step="0.1" />
+          <label for="heaterOutType">Output Type</label>
+          <select id="heaterOutType">
+            <option value="0">PWM</option>
+            <option value="1">Window</option>
+          </select>
 
-      <label for="stuckOnPct">Stuck-On Threshold (%)</label>
-      <input type="number" id="stuckOnPct" step="1" />
-
-      <div class="input-row">
-        <div>
-          <label for="stuckOnS">Stuck-On Time (s)</label>
-          <input type="number" id="stuckOnS" step="1" />
+          <div class="section collapse" data-show-when="heaterOutType:0">
+            <div class="section-title">PWM Settings</div>
+            <div class="input-row">
+              <div>
+                <label for="pwmFreq">PWM Frequency (Hz)</label>
+                <input type="number" id="pwmFreq" step="1" />
+              </div>
+              <div>
+                <label for="pwmResolution">PWM Resolution (bits)</label>
+                <input type="number" id="pwmResolution" step="1" />
+              </div>
+            </div>
+          </div>
+          <div class="section collapse" data-show-when="heaterOutType:1">
+            <div class="section-title">Windowed Output Settings</div>
+            <label for="windowMs">Window Size (ms)</label>
+            <input type="number" id="windowMs" step="1" />
+          </div>
+          <div class="input-row">
+            <div>
+              <label for="minOnMs">Min ON (ms)</label>
+              <input type="number" id="minOnMs" step="1" />
+            </div>
+            <div>
+              <label for="minOffMs">Min OFF (ms)</label>
+              <input type="number" id="minOffMs" step="1" />
+            </div>
+          </div>
         </div>
-        <div>
-          <label for="riseWindowS">Rise Window (s)</label>
-          <input type="number" id="riseWindowS" step="1" />
+      </details>
+
+      <details>
+        <summary>Sensors</summary>
+        <label for="oneWirePin">OneWire Pin</label>
+        <input type="number" id="oneWirePin" step="1" />
+
+        <div id="sensorConfigList" class="sensor-list"></div>
+
+        <div data-show-when="expertMode:1">
+          <div class="input-row">
+            <div>
+              <label for="sensorPollMs">Poll Interval (ms)</label>
+              <input type="number" id="sensorPollMs" step="1" />
+            </div>
+            <div>
+              <label for="sensorFailCount">Fail Count</label>
+              <input type="number" id="sensorFailCount" step="1" />
+            </div>
+          </div>
+          <label for="sensorRescanMin">Rescan Interval (min)</label>
+          <input type="number" id="sensorRescanMin" step="1" />
         </div>
-      </div>
+      </details>
 
-      <label for="minRiseC">Min Rise (C)</label>
-      <input type="number" id="minRiseC" step="0.1" />
-
-      <label for="runawayEnable">Runaway Detect</label>
-      <select id="runawayEnable">
-        <option value="1">Enabled</option>
-        <option value="0">Disabled</option>
-      </select>
-
-      <div class="input-row">
-        <div>
-          <label for="runawayRateCPerMin">Runaway Rate (C/min)</label>
-          <input type="number" id="runawayRateCPerMin" step="0.1" />
+      <details data-show-when="expertMode:1">
+        <summary>GPIO Inputs</summary>
+        <div class="section">
+          <div class="section-title">Enable Input</div>
+          <label for="enableInPin">Enable Input Pin</label>
+          <input type="number" id="enableInPin" step="1" />
+          <div class="section-body collapse" data-show-when="enableInPin:enabled">
+            <div class="input-row">
+              <div>
+                <label for="enableInPull">Enable Pull</label>
+                <select id="enableInPull">
+                  <option value="0">none</option>
+                  <option value="1">pullup</option>
+                  <option value="2">pulldown</option>
+                </select>
+              </div>
+              <div>
+                <label for="enableInActive">Enable Active</label>
+                <select id="enableInActive">
+                  <option value="0">active_high</option>
+                  <option value="1">active_low</option>
+                </select>
+              </div>
+            </div>
+            <label for="enableInDebounce">Enable Debounce (ms)</label>
+            <input type="number" id="enableInDebounce" step="1" />
+          </div>
         </div>
-        <div>
-          <label for="runawayWindowS">Runaway Window (s)</label>
-          <input type="number" id="runawayWindowS" step="1" />
+
+        <div class="section">
+          <div class="section-title">Mode Input</div>
+          <label for="modeInPin">Mode Input Pin</label>
+          <input type="number" id="modeInPin" step="1" />
+          <div class="section-body collapse" data-show-when="modeInPin:enabled">
+            <div class="input-row">
+              <div>
+                <label for="modeInPull">Mode Pull</label>
+                <select id="modeInPull">
+                  <option value="0">none</option>
+                  <option value="1">pullup</option>
+                  <option value="2">pulldown</option>
+                </select>
+              </div>
+              <div>
+                <label for="modeInActive">Mode Active</label>
+                <select id="modeInActive">
+                  <option value="0">active_high</option>
+                  <option value="1">active_low</option>
+                </select>
+              </div>
+            </div>
+            <label for="modeInDebounce">Mode Debounce (ms)</label>
+            <input type="number" id="modeInDebounce" step="1" />
+          </div>
         </div>
-      </div>
 
-      <label for="runawayMarginC">Runaway Margin (C)</label>
-      <input type="number" id="runawayMarginC" step="0.1" />
-
-      <label for="runawayLatch">Runaway Latch</label>
-      <select id="runawayLatch">
-        <option value="1">Latched</option>
-        <option value="0">Non-latched</option>
-      </select>
-
-      <div class="detailSplitter">Failsafe</div>
-
-      <label for="mqttLossMode">MQTT Loss Mode</label>
-      <select id="mqttLossMode">
-        <option value="0">off</option>
-        <option value="1">frost_protect</option>
-        <option value="2">idle</option>
-        <option value="3">keep_last_safe</option>
-      </select>
-
-      <label for="mqttTimeoutS">MQTT Timeout (s)</label>
-      <input type="number" id="mqttTimeoutS" step="1" />
-
-      <div class="detailSplitter">MQTT</div>
-
-      <label for="mqttEnable">MQTT Enabled</label>
-      <select id="mqttEnable">
-        <option value="1">Enabled</option>
-        <option value="0">Disabled</option>
-      </select>
-
-      <label for="mqttHost">Host</label>
-      <input type="text" id="mqttHost" />
-
-      <label for="mqttPort">Port</label>
-      <input type="number" id="mqttPort" step="1" />
-
-      <label for="mqttUser">User</label>
-      <input type="text" id="mqttUser" />
-
-      <label for="mqttPass">Password</label>
-      <input type="password" id="mqttPass" />
-
-      <label for="mqttClientId">Client ID</label>
-      <input type="text" id="mqttClientId" />
-
-      <label for="mqttBaseTopic">Base Topic</label>
-      <input type="text" id="mqttBaseTopic" />
-
-      <div class="input-row">
-        <div>
-          <label for="mqttKeepaliveS">Keepalive (s)</label>
-          <input type="number" id="mqttKeepaliveS" step="1" />
+        <div class="section">
+          <div class="section-title">Manual Override Input</div>
+          <label for="manualInPin">Manual Override Pin</label>
+          <input type="number" id="manualInPin" step="1" />
+          <div class="section-body collapse" data-show-when="manualInPin:enabled">
+            <div class="input-row">
+              <div>
+                <label for="manualInPull">Manual Pull</label>
+                <select id="manualInPull">
+                  <option value="0">none</option>
+                  <option value="1">pullup</option>
+                  <option value="2">pulldown</option>
+                </select>
+              </div>
+              <div>
+                <label for="manualInActive">Manual Active</label>
+                <select id="manualInActive">
+                  <option value="0">active_high</option>
+                  <option value="1">active_low</option>
+                </select>
+              </div>
+            </div>
+            <label for="manualInDebounce">Manual Debounce (ms)</label>
+            <input type="number" id="manualInDebounce" step="1" />
+          </div>
         </div>
-        <div>
-          <label for="mqttPublishS">Publish Interval (s)</label>
-          <input type="number" id="mqttPublishS" step="1" />
+      </details>
+
+      <details>
+        <summary>Safety</summary>
+        <label for="maxTempC">Max Temp Cutoff (C)</label>
+        <input type="number" id="maxTempC" step="0.1" />
+
+        <label for="maxDeltaC">Max Sensor Difference (C)</label>
+        <input type="number" id="maxDeltaC" step="0.1" />
+
+        <div data-show-when="expertMode:1">
+          <label for="stuckOnPct">Stuck-On Threshold (%)</label>
+          <input type="number" id="stuckOnPct" step="1" />
+
+          <div class="input-row">
+            <div>
+              <label for="stuckOnS">Stuck-On Time (s)</label>
+              <input type="number" id="stuckOnS" step="1" />
+            </div>
+            <div>
+              <label for="riseWindowS">Rise Window (s)</label>
+              <input type="number" id="riseWindowS" step="1" />
+            </div>
+          </div>
+
+          <label for="minRiseC">Min Rise (C)</label>
+          <input type="number" id="minRiseC" step="0.1" />
+
+          <label for="runawayEnable">Runaway Detect</label>
+          <select id="runawayEnable">
+            <option value="1">Enabled</option>
+            <option value="0">Disabled</option>
+          </select>
+          <div data-show-when="runawayEnable:1">
+            <div class="input-row">
+              <div>
+                <label for="runawayRateCPerMin">Runaway Rate (C/min)</label>
+                <input type="number" id="runawayRateCPerMin" step="0.1" />
+              </div>
+              <div>
+                <label for="runawayWindowS">Runaway Window (s)</label>
+                <input type="number" id="runawayWindowS" step="1" />
+              </div>
+            </div>
+
+            <label for="runawayMarginC">Runaway Margin (C)</label>
+            <input type="number" id="runawayMarginC" step="0.1" />
+
+            <label for="runawayLatch">Runaway Latch</label>
+            <select id="runawayLatch">
+              <option value="1">Latched</option>
+              <option value="0">Non-latched</option>
+            </select>
+          </div>
         </div>
-      </div>
+      </details>
 
-      <label for="mqttRetain">Retain State</label>
-      <select id="mqttRetain">
-        <option value="0">Disabled</option>
-        <option value="1">Enabled</option>
-      </select>
+      <details>
+        <summary>MQTT</summary>
+        <label for="mqttEnable">MQTT Enabled</label>
+        <select id="mqttEnable">
+          <option value="1">Enabled</option>
+          <option value="0">Disabled</option>
+        </select>
 
-      <div class="detailSplitter">BMS Inputs</div>
+        <div data-show-when="mqttEnable:1">
+          <label for="mqttHost">Host</label>
+          <input type="text" id="mqttHost" />
 
-      <label for="bmsEnable">Use BMS Inputs</label>
-      <select id="bmsEnable">
-        <option value="0">Disabled</option>
-        <option value="1">Enabled</option>
-      </select>
+          <label for="mqttPort">Port</label>
+          <input type="number" id="mqttPort" step="1" />
 
-      <div class="section collapse" data-show-when="bmsEnable:1">
-        <div class="section-title">BMS Topics</div>
-        <label for="bmsStateTopic">BMS State Topic</label>
-        <input type="text" id="bmsStateTopic" />
+          <label for="mqttUser">User</label>
+          <input type="text" id="mqttUser" />
 
-        <label for="bmsStatePath">BMS State JSON Path</label>
-        <input type="text" id="bmsStatePath" placeholder="data.state" />
+          <label for="mqttPass">Password</label>
+          <input type="password" id="mqttPass" />
+          <label for="mqttBaseTopic">Base Topic</label>
+          <input type="text" id="mqttBaseTopic" />
+          <div data-show-when="expertMode:1">
+            <label for="mqttClientId">Client ID</label>
+            <input type="text" id="mqttClientId" />
+            <div class="input-row">
+              <div>
+                <label for="mqttKeepaliveS">Keepalive (s)</label>
+                <input type="number" id="mqttKeepaliveS" step="1" />
+              </div>
+              <div>
+                <label for="mqttPublishS">Publish Interval (s)</label>
+                <input type="number" id="mqttPublishS" step="1" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
 
-        <label for="bmsTempTopic">BMS Temp Topic</label>
-        <input type="text" id="bmsTempTopic" />
+      <details data-show-when="expertMode:1,mqttEnable:1">
+        <summary>Failsafe</summary>
+        <label for="mqttLossMode">MQTT Loss Mode</label>
+        <select id="mqttLossMode">
+          <option value="0">off</option>
+          <option value="1">frost_protect</option>
+          <option value="2">idle</option>
+          <option value="3">keep_last_safe</option>
+        </select>
 
-        <label for="bmsTempPath">BMS Temp JSON Path</label>
-        <input type="text" id="bmsTempPath" placeholder="data.temp" />
+        <label for="mqttTimeoutS">MQTT Timeout (s)</label>
+        <input type="number" id="mqttTimeoutS" step="1" />
+      </details>
 
-        <label for="bmsTimeoutS">BMS Timeout (s)</label>
-        <input type="number" id="bmsTimeoutS" step="1" />
-
-        <label for="bmsFallback">Use BMS Temp Fallback</label>
-        <select id="bmsFallback">
+      <details>
+        <summary>BMS Inputs</summary>
+        <label for="bmsEnable">Use BMS Inputs</label>
+        <select id="bmsEnable">
           <option value="0">Disabled</option>
           <option value="1">Enabled</option>
         </select>
-      </div>
 
-      <div class="detailSplitter">Tools</div>
-      <div class="actions-row actions">
-        <button type="button" class="btn btn-outline" id="exportConfigBtn">Export Config</button>
-      </div>
-      <label for="importFile">Import Config JSON</label>
-      <input type="file" id="importFile" accept="application/json" />
-      <div class="actions-row actions">
-        <button type="button" class="btn btn-outline" id="importBtn">Import Config</button>
-      </div>
+        <div data-show-when="bmsEnable:1">
+          <label for="bmsTimeoutS">Maximum age of each BMS value (seconds)</label>
+          <input type="number" id="bmsTimeoutS" min="1" max="3600" step="1" />
+
+          <div class="section-title">Charge current trigger (optional)</div>
+          <p>Enable MQTT and enter a topic to limit heating by charge current. Leave the topic blank to disable the trigger.</p>
+          <label for="bmsHeatTopic">MQTT topic</label>
+          <input type="text" id="bmsHeatTopic" placeholder="battery/charge_current" />
+          <div data-show-when="bmsHeatTopic:nonempty">
+            <label for="bmsHeatPath">JSON path (leave blank for a plain number)</label>
+            <input type="text" id="bmsHeatPath" placeholder="data.current" />
+            <label for="bmsHeatOn">Allow heating at or above</label>
+            <input type="number" id="bmsHeatOn" step="any" value="6" />
+            <label for="bmsHeatOff">Stop heating at or below</label>
+            <input type="number" id="bmsHeatOff" step="any" value="2" />
+            <p>Use the units sent by the BMS. Between thresholds the previous permission holds. Missing, invalid or expired data blocks all heating, including frost protection and manual mode.</p>
+          </div>
+          <div data-show-when="expertMode:1">
+            <div class="section-title">Operating mode (optional)</div>
+            <label for="bmsStateTopic">BMS State Topic</label>
+            <input type="text" id="bmsStateTopic" />
+            <div data-show-when="bmsStateTopic:nonempty">
+              <label for="bmsStatePath">BMS State JSON Path</label>
+              <input type="text" id="bmsStatePath" placeholder="data.state" />
+            </div>
+            <div class="section-title">Temperature fallback (optional)</div>
+            <label for="bmsFallback">Use BMS Temp Fallback</label>
+            <select id="bmsFallback">
+              <option value="0">Disabled</option>
+              <option value="1">Enabled</option>
+            </select>
+            <div data-show-when="bmsFallback:1">
+              <label for="bmsTempTopic">BMS Temp Topic</label>
+              <input type="text" id="bmsTempTopic" />
+
+              <label for="bmsTempPath">BMS Temp JSON Path</label>
+              <input type="text" id="bmsTempPath" placeholder="data.temp" />
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Tools</summary>
+        <div class="actions-row actions">
+          <button type="button" class="btn btn-outline" id="exportConfigBtn">Export Config</button>
+        </div>
+        <label for="importFile">Import Config JSON</label>
+        <input type="file" id="importFile" accept="application/json" />
+        <div class="actions-row actions">
+          <button type="button" class="btn btn-outline" id="importBtn">Import Config</button>
+        </div>
+      </details>
 
       <div class="button-stack actions">
-        <button type="submit" class="btn" id="saveBtn">Save</button>
+        <button type="submit" class="btn" id="saveBtn" disabled>Save</button>
         <button type="button" class="btn btn-outline" onclick="location.href='/'">Back</button>
       </div>
     </form>
@@ -552,14 +586,14 @@
             break;
           }
         }
-        if (visible) section.classList.remove("hidden");
-        else section.classList.add("hidden");
+        section.hidden = !visible;
       });
     }
 
     async function loadConfig() {
       try {
         const res = await fetch("/config.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("Configuration unavailable");
         const c = await res.json();
 
         setValue("deviceName", c.deviceName);
@@ -633,8 +667,11 @@
         setValue("mqttBaseTopic", c.mqttBaseTopic);
         setValue("mqttKeepaliveS", c.mqttKeepaliveS);
         setValue("mqttPublishS", c.mqttPublishS);
-        setValue("mqttRetain", c.mqttRetain ? 1 : 0);
 
+        setValue("bmsHeatTopic", c.bmsHeatTopic);
+        setValue("bmsHeatPath", c.bmsHeatPath);
+        setValue("bmsHeatOn", c.bmsHeatOn);
+        setValue("bmsHeatOff", c.bmsHeatOff);
         setValue("bmsStateTopic", c.bmsStateTopic);
         setValue("bmsTempTopic", c.bmsTempTopic);
         setValue("bmsStatePath", c.bmsStatePath);
@@ -645,6 +682,7 @@
         setValue("bmsEnable", c.bmsEnable ? 1 : 0);
 
         renderSensors(c.sensors || []);
+        document.getElementById("saveBtn").disabled = false;
       } catch {
         alertToast("error", "Failed to load config.");
       } finally {
@@ -652,8 +690,32 @@
       }
     }
 
+    document.getElementById("configForm").addEventListener("invalid", e => {
+      if (e.target.closest("[hidden]")) {
+        document.getElementById("expertMode").checked = true;
+        applyConditionalVisibility();
+        for (const section of document.querySelectorAll("[data-show-when][hidden]")) {
+          if (section.contains(e.target)) section.hidden = false;
+        }
+      }
+      const group = e.target.closest("details");
+      if (group) group.open = true;
+    }, true);
+
     document.getElementById("configForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const topicField = document.getElementById("bmsHeatTopic");
+      const topic = topicField.value.trim();
+      function showTriggerError(message) {
+        topicField.closest("details").open = true;
+        topicField.scrollIntoView({ block: "center" });
+        alertToast("error", message);
+      }
+      if (topic && /[+#]/.test(topic)) return showTriggerError("Use an exact MQTT topic without wildcards.");
+      if (topic && (!getValue("bmsHeatOn") || !getValue("bmsHeatOff") ||
+          Number(getValue("bmsHeatOn")) <= Number(getValue("bmsHeatOff")))) {
+        return showTriggerError("The heating start value must be higher than the stop value.");
+      }
       const saveBtn = document.getElementById("saveBtn");
       const originalLabel = saveBtn.textContent;
       saveBtn.textContent = "Saving...";
@@ -731,8 +793,11 @@
         mqttBaseTopic: document.getElementById("mqttBaseTopic").value.trim(),
         mqttKeepaliveS: Number(document.getElementById("mqttKeepaliveS").value),
         mqttPublishS: Number(document.getElementById("mqttPublishS").value),
-        mqttRetain: document.getElementById("mqttRetain").value === "1",
 
+        bmsHeatTopic: topic,
+        bmsHeatPath: getValue("bmsHeatPath").trim(),
+        bmsHeatOn: Number(getValue("bmsHeatOn") || 6),
+        bmsHeatOff: Number(getValue("bmsHeatOff") || 2),
         bmsStateTopic: document.getElementById("bmsStateTopic").value.trim(),
         bmsStatePath: document.getElementById("bmsStatePath").value.trim(),
         bmsTempTopic: document.getElementById("bmsTempTopic").value.trim(),
@@ -816,19 +881,7 @@
       }
     });
 
-    [
-      "heaterOutType",
-      "algorithm",
-      "enableInPin",
-      "modeInPin",
-      "manualInPin",
-      "bmsEnable"
-    ].forEach(id => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener("change", applyConditionalVisibility);
-      el.addEventListener("input", applyConditionalVisibility);
-    });
+    document.getElementById("configForm").addEventListener("input", applyConditionalVisibility);
 
     applyConditionalVisibility();
     loadConfig();

@@ -1,6 +1,7 @@
 #include "HeaterController.h"
 
 #include <algorithm>
+#include <esp_arduino_version.h>
 
 #include "ControlProfile.h"
 #include "GpioValidator.h"
@@ -188,6 +189,15 @@ void HeaterController::applySettings(Settings& settings) {
       prevPwmResolution != _cfg.pwmResolution ||
       prevWindowMs != _cfg.windowMs;
   if (outputConfigChanged) {
+    if (_outputConfigured && prevOutputType == OutputType::PWM) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+      ledcDetach(prevOutputPin);
+#else
+      ledcDetachPin(prevOutputPin);
+#endif
+      pinMode(prevOutputPin, OUTPUT);
+      digitalWrite(prevOutputPin, prevOutputInvert ? HIGH : LOW);
+    }
     configureOutput();
   }
 }
@@ -205,10 +215,15 @@ void HeaterController::configureOutput() {
   if (!GpioValidator::isValidOutputPin(_cfg.outputPin)) return;
 
   if (_cfg.outputType == OutputType::PWM) {
-    ledcDetachPin(_cfg.outputPin);
+    const uint32_t offDuty = _cfg.outputInvert ? (1UL << _cfg.pwmResolution) - 1 : 0;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    if (!ledcAttachChannel(_cfg.outputPin, _cfg.pwmFreq, _cfg.pwmResolution, _pwmChannel)) return;
+    ledcWrite(_cfg.outputPin, offDuty);
+#else
     ledcSetup(_pwmChannel, _cfg.pwmFreq, _cfg.pwmResolution);
     ledcAttachPin(_cfg.outputPin, _pwmChannel);
-    ledcWrite(_pwmChannel, 0);
+    ledcWrite(_pwmChannel, offDuty);
+#endif
   } else {
     pinMode(_cfg.outputPin, OUTPUT);
     digitalWrite(_cfg.outputPin, _cfg.outputInvert ? HIGH : LOW);
@@ -377,8 +392,8 @@ float HeaterController::clampOutput(float pct) const {
   return pct;
 }
 
-void HeaterController::updateOutput(uint32_t nowMs, float desiredPct) {
-  float pct = clampOutput(desiredPct);
+void HeaterController::updateOutput(uint32_t nowMs, float desiredPct, bool forceOff) {
+  float pct = forceOff ? 0.0f : clampOutput(desiredPct);
   const bool wasOutputEnabled = _outputEnabled;
   const uint32_t lastOutputChangeMs = _outputLastChangeMs;
   OutputLimitReason limitReason = OutputLimitReason::NONE;
@@ -391,7 +406,7 @@ void HeaterController::updateOutput(uint32_t nowMs, float desiredPct) {
       limitReason = OutputLimitReason::MIN_OFF;
     }
   } else if (_outputEnabled && !requestEnabled) {
-    if ((nowMs - _outputLastChangeMs) < _cfg.minOnMs) {
+    if (!forceOff && (nowMs - _outputLastChangeMs) < _cfg.minOnMs) {
       pct = _appliedPct;
       requestEnabled = _appliedPct > 0.0f;
       limitReason = OutputLimitReason::MIN_ON;
@@ -444,7 +459,11 @@ void HeaterController::updateOutput(uint32_t nowMs, float desiredPct) {
     uint32_t duty = (pct <= 0.0f) ? 0 : static_cast<uint32_t>((pct / 100.0f) * maxDuty);
     if (_cfg.outputInvert) duty = maxDuty - duty;
     if (_outputConfigured) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+      ledcWrite(_cfg.outputPin, duty);
+#else
       ledcWrite(_pwmChannel, duty);
+#endif
     }
     pinState = duty > 0;
   } else {
@@ -689,7 +708,8 @@ void HeaterController::loop(uint32_t nowMs, TempManager& temps, MqttBridge& mqtt
   _inhibitReason = InhibitReason::NONE;
 
   bool hwEnable = !_enableInput.isConfigured() || _enableInput.isActive();
-  _enabledEffective = _cfg.enabled && hwEnable;
+  const bool heatAllowed = mqtt.bmsHeatAllowed();
+  _enabledEffective = _cfg.enabled && hwEnable && heatAllowed;
 
   if (_cfg.mqttLossMode == FailsafeMode::OFF && mqtt.isTimedOut(nowMs)) {
     _enabledEffective = false;
@@ -726,7 +746,8 @@ void HeaterController::loop(uint32_t nowMs, TempManager& temps, MqttBridge& mqtt
 
   bool faulted = (_faultLatchedMask != 0) || (_faultActiveMask != 0);
   if (!_enabledEffective || faulted) {
-    _inhibitReason = faulted ? InhibitReason::CTRL_FAULT : InhibitReason::CTRL_DISABLED;
+    _inhibitReason = faulted ? InhibitReason::CTRL_FAULT :
+                     heatAllowed ? InhibitReason::CTRL_DISABLED : InhibitReason::BMS_TRIGGER;
     _effectiveMode = faulted ? ControlMode::FAULT : _effectiveMode;
     _outputPct = 0.0f;
     _pidIntegral = 0.0f;
@@ -738,7 +759,7 @@ void HeaterController::loop(uint32_t nowMs, TempManager& temps, MqttBridge& mqtt
     _pidTempSlopeValid = false;
     _pidHeatDemandLatched = false;
     _hystState = false;
-    updateOutput(nowMs, 0.0f);
+    updateOutput(nowMs, 0.0f, !heatAllowed);
     return;
   }
 
@@ -929,6 +950,7 @@ uint32_t HeaterController::controlTempAgeMs() const {
 
 const char* HeaterController::inhibitReason() const {
   switch (_inhibitReason) {
+    case InhibitReason::BMS_TRIGGER: return "bms_trigger";
     case InhibitReason::CTRL_DISABLED: return "disabled";
     case InhibitReason::CTRL_FAULT: return "fault";
     case InhibitReason::NO_CONTROL_TEMP: return "no_control_temp";

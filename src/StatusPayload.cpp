@@ -25,7 +25,7 @@ String buildStatusJson(const StatusContext& ctx) {
   JsonObject wifi = doc["wifi"].to<JsonObject>();
   bool apMode = ctx.wifi ? ctx.wifi->isApMode() : false;
   wifi["mode"] = apMode ? "AP" : "STA";
-  wifi["connected"] = (WiFi.status() == WL_CONNECTED);
+  if (ctx.wifi) wifi["connected"] = (WiFi.status() == WL_CONNECTED);
   wifi["ip"] = apMode ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
   wifi["rssi"] = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
 
@@ -85,6 +85,7 @@ String buildStatusJson(const StatusContext& ctx) {
   JsonObject controller = doc["controller"].to<JsonObject>();
   if (ctx.heater) {
     controller["enabled"] = ctx.heater->enabledEffective();
+    if (ctx.settings) controller["configured_enabled"] = ctx.settings->get.enabled();
     controller["requested_mode"] = modeToString(ctx.heater->requestedMode());
     controller["mode"] = modeToString(ctx.heater->effectiveMode());
     controller["mode_source"] = ctx.heater->modeFromBms() ? "bms" : "local";

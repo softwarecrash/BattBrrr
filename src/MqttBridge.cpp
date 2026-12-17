@@ -10,12 +10,12 @@
 namespace {
 constexpr uint32_t kReconnectIntervalMs = 3000;
 
-void publishJsonFlat(PubSubClient& client, const String& rootTopic, JsonVariant v, bool retain, const String& path = String()) {
+void publishJsonFlat(PubSubClient& client, const String& rootTopic, JsonVariant v, const String& path = String()) {
   if (v.is<JsonObject>()) {
     JsonObject obj = v.as<JsonObject>();
     for (JsonPair kv : obj) {
       String next = path.length() ? (path + "/" + kv.key().c_str()) : String(kv.key().c_str());
-      publishJsonFlat(client, rootTopic, kv.value(), retain, next);
+      publishJsonFlat(client, rootTopic, kv.value(), next);
     }
     return;
   }
@@ -23,7 +23,7 @@ void publishJsonFlat(PubSubClient& client, const String& rootTopic, JsonVariant 
     JsonArray arr = v.as<JsonArray>();
     for (size_t i = 0; i < arr.size(); ++i) {
       String next = path.length() ? (path + "/" + String(i)) : String(i);
-      publishJsonFlat(client, rootTopic, arr[i], retain, next);
+      publishJsonFlat(client, rootTopic, arr[i], next);
     }
     return;
   }
@@ -40,7 +40,7 @@ void publishJsonFlat(PubSubClient& client, const String& rootTopic, JsonVariant 
     topic += "/";
     topic += path;
   }
-  client.publish(topic.c_str(), payload.c_str(), retain);
+  client.publish(topic.c_str(), payload.c_str());
 }
 }  // namespace
 
@@ -54,7 +54,6 @@ MqttBridge::MqttBridge()
     _port(1883),
     _keepaliveS(30),
     _publishIntervalS(5),
-    _retain(false),
     _bmsEnable(false),
     _bmsTimeoutS(60),
     _lastConnectAttemptMs(0),
@@ -86,7 +85,19 @@ void MqttBridge::setAutotune(PidAutotune* autotune) {
   _autotune = autotune;
 }
 
+void MqttBridge::disconnectWithStatus() {
+  if (!_client.connected()) return;
+  // A clean MQTT disconnect cancels the will. Keep it armed if publishing fails.
+  if (_client.publish(buildTopic("alive").c_str(), "false", true)) {
+    _client.disconnect();
+  } else {
+    _net.stop();
+  }
+}
+
 void MqttBridge::applySettings(Settings& settings) {
+  // Publish on the old topic before replacing the broker or base topic.
+  disconnectWithStatus();
   _enabled = settings.get.mqttEnable();
   _host = settings.get.mqttHost();
   _port = settings.get.mqttPort();
@@ -96,9 +107,13 @@ void MqttBridge::applySettings(Settings& settings) {
   _baseTopic = normalizeBaseTopic(settings.get.mqttBaseTopic());
   _keepaliveS = settings.get.mqttKeepaliveS();
   _publishIntervalS = settings.get.mqttPublishS();
-  _retain = settings.get.mqttRetain();
 
   _bmsEnable = settings.get.bmsEnable();
+  _bmsHeatTopic = settings.get.bmsHeatTopic();
+  _bmsHeatPath = settings.get.bmsHeatPath();
+  _bmsHeatOn = settings.get.bmsHeatOn();
+  _bmsHeatOff = settings.get.bmsHeatOff();
+  _heatAllowed = false;
   _bmsStateTopic = settings.get.bmsStateTopic();
   _bmsTempTopic = settings.get.bmsTempTopic();
   _bmsStatePath = settings.get.bmsStatePath();
@@ -109,16 +124,11 @@ void MqttBridge::applySettings(Settings& settings) {
     _client.setServer(_host.c_str(), _port);
     _client.setKeepAlive(_keepaliveS);
   }
-  if (_client.connected()) {
-    _client.disconnect();
-  }
 }
 
 void MqttBridge::loop(uint32_t nowMs) {
   if (!_enabled || !_host.length()) {
-    if (_client.connected()) {
-      _client.disconnect();
-    }
+    disconnectWithStatus();
     return;
   }
 
@@ -149,14 +159,14 @@ void MqttBridge::connectIfNeeded(uint32_t nowMs) {
     cid = "battbrrr-" + String((uint32_t)ESP.getEfuseMac(), HEX);
   }
 
-  bool ok = false;
-  if (_user.length()) {
-    ok = _client.connect(cid.c_str(), _user.c_str(), _pass.c_str());
-  } else {
-    ok = _client.connect(cid.c_str());
-  }
+  const String aliveTopic = buildTopic("alive");
+  const bool ok = _client.connect(cid.c_str(),
+                                  _user.length() ? _user.c_str() : nullptr,
+                                  _user.length() ? _pass.c_str() : nullptr,
+                                  aliveTopic.c_str(), 1, true, "false");
 
   if (ok) {
+    _client.publish(aliveTopic.c_str(), "true", true);
     _lastConnectedMs = nowMs;
     _lastDisconnectMs = 0;
     subscribeTopics();
@@ -181,6 +191,9 @@ void MqttBridge::subscribeTopics() {
   _client.subscribe(buildTopic("heater/cmd/autotune_abort").c_str());
   _client.subscribe(buildTopic("heater/cmd/autotune_commit").c_str());
 
+  if (_bmsEnable && _bmsHeatTopic.length()) {
+    _client.subscribe(_bmsHeatTopic.c_str());
+  }
   if (_bmsEnable && _bmsStateTopic.length()) {
     _client.subscribe(_bmsStateTopic.c_str());
   }
@@ -194,12 +207,13 @@ void MqttBridge::publishState(uint32_t nowMs) {
   if (_publishIntervalS == 0) return;
   if (_lastPublishMs != 0 && (nowMs - _lastPublishMs) < (_publishIntervalS * 1000UL)) return;
 
+  _client.publish(buildTopic("alive").c_str(), "true", true);
   StatusContext ctx = { _settings, _temps, _controller, this, nullptr, _autotune };
   String payload = buildStatusJson(ctx);
-  _client.publish(buildTopic("heater/state").c_str(), payload.c_str(), _retain);
+  _client.publish(buildTopic("heater/state").c_str(), payload.c_str());
   JsonDocument doc;
   if (!deserializeJson(doc, payload)) {
-    publishJsonFlat(_client, buildTopic("heater/state"), doc.as<JsonVariant>(), _retain);
+    publishJsonFlat(_client, buildTopic("heater/state"), doc.as<JsonVariant>());
   }
   _lastPublishMs = nowMs;
 
@@ -215,24 +229,24 @@ void MqttBridge::publishState(uint32_t nowMs) {
   if (_autotune) {
     const String atState = _autotune->buildMqttStateJson();
     const String atProgress = _autotune->buildMqttProgressJson();
-    _client.publish(buildTopic("heater/autotune/state").c_str(), atState.c_str(), _retain);
-    _client.publish(buildTopic("heater/autotune/progress").c_str(), atProgress.c_str(), _retain);
+    _client.publish(buildTopic("heater/autotune/state").c_str(), atState.c_str());
+    _client.publish(buildTopic("heater/autotune/progress").c_str(), atProgress.c_str());
     JsonDocument atDoc;
     if (!deserializeJson(atDoc, atState)) {
-      publishJsonFlat(_client, buildTopic("heater/autotune/state"), atDoc.as<JsonVariant>(), _retain);
+      publishJsonFlat(_client, buildTopic("heater/autotune/state"), atDoc.as<JsonVariant>());
     }
     atDoc.clear();
     if (!deserializeJson(atDoc, atProgress)) {
-      publishJsonFlat(_client, buildTopic("heater/autotune/progress"), atDoc.as<JsonVariant>(), _retain);
+      publishJsonFlat(_client, buildTopic("heater/autotune/progress"), atDoc.as<JsonVariant>());
     }
     const uint32_t rid = _autotune->resultId();
     if (rid != _lastAutotuneResultId) {
       _lastAutotuneResultId = rid;
       const String atResult = _autotune->buildMqttResultJson();
-      _client.publish(buildTopic("heater/autotune/result").c_str(), atResult.c_str(), _retain);
+      _client.publish(buildTopic("heater/autotune/result").c_str(), atResult.c_str());
       atDoc.clear();
       if (!deserializeJson(atDoc, atResult)) {
-        publishJsonFlat(_client, buildTopic("heater/autotune/result"), atDoc.as<JsonVariant>(), _retain);
+        publishJsonFlat(_client, buildTopic("heater/autotune/result"), atDoc.as<JsonVariant>());
       }
     }
   }
@@ -265,6 +279,24 @@ void MqttBridge::handleMessage(char* topic, uint8_t* payload, unsigned int lengt
   }
   payloadStr.trim();
 
+  const bool heatMessage = _bmsEnable && topicStr == _bmsHeatTopic;
+  if (heatMessage) {
+    String value;
+    const bool found = extractJsonPath(payloadStr, _bmsHeatPath, &value);
+    value.trim();
+    char* end = nullptr;
+    const float reading = strtof(value.c_str(), &end);
+    const uint32_t received = millis();
+    const bool fresh = received - _lastHeatMs <= _bmsTimeoutS * 1000UL;
+    if (!found || !value.length() || end != value.c_str() + value.length() ||
+        !isfinite(reading) || !(_bmsHeatOn > _bmsHeatOff)) {
+      _heatAllowed = false;
+    } else {
+      _heatAllowed = reading >= _bmsHeatOn || (fresh && _heatAllowed && reading > _bmsHeatOff);
+      _lastHeatMs = received;
+    }
+  }
+
   if (_bmsEnable && topicStr == _bmsStateTopic) {
     String extracted;
     if (extractJsonPath(payloadStr, _bmsStatePath, &extracted)) {
@@ -281,7 +313,6 @@ void MqttBridge::handleMessage(char* topic, uint8_t* payload, unsigned int lengt
         _bmsModeValid = false;
       }
     }
-    return;
   }
 
   if (_bmsEnable && topicStr == _bmsTempTopic) {
@@ -299,6 +330,7 @@ void MqttBridge::handleMessage(char* topic, uint8_t* payload, unsigned int lengt
     return;
   }
 
+  if (heatMessage || (_bmsEnable && topicStr == _bmsStateTopic)) return;
   if (!_controller || !_settings) return;
 
   if (topicStr == buildTopic("heater/cmd/enable")) {
@@ -508,6 +540,12 @@ uint32_t MqttBridge::lastConnectMs() const {
   return _lastConnectedMs;
 }
 
+bool MqttBridge::bmsHeatAllowed() {
+  if (!_bmsEnable || !_bmsHeatTopic.length()) return true;
+  if (millis() - _lastHeatMs > _bmsTimeoutS * 1000UL) _heatAllowed = false;
+  return _heatAllowed;
+}
+
 bool MqttBridge::bmsTempValid(uint32_t nowMs) const {
   if (!_bmsEnable) return false;
   if (!_bmsTempTopic.length()) return false;
@@ -544,6 +582,6 @@ void MqttBridge::publishEvent(const String& type, const String& detail) {
   doc["ts_ms"] = millis();
   String out;
   serializeJson(doc, out);
-  _client.publish(buildTopic("heater/event").c_str(), out.c_str(), _retain);
-  publishJsonFlat(_client, buildTopic("heater/event"), doc.as<JsonVariant>(), _retain);
+  _client.publish(buildTopic("heater/event").c_str(), out.c_str());
+  publishJsonFlat(_client, buildTopic("heater/event"), doc.as<JsonVariant>());
 }

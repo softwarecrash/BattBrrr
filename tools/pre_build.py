@@ -34,7 +34,7 @@ def guess_mime_type(filename):
 def compress_and_generate_entry(input_file):
     with open(input_file, "rb") as infile:
         data = infile.read()
-        compressed_data = gzip.compress(data, compresslevel=9)
+        compressed_data = gzip.compress(data, compresslevel=9, mtime=0)
 
     array_name = os.path.relpath(input_file, WWW_DIR).replace(os.sep, "_").replace(".", "_")
 
@@ -60,7 +60,7 @@ def compress_files():
     for pattern in SUPPORTED_EXTENSIONS:
         files_to_process.update(glob.iglob(os.path.join(WWW_DIR, "**", pattern), recursive=True))
 
-    files_to_process = list(files_to_process)
+    files_to_process = sorted(files_to_process)
     if not files_to_process:
         print(f"No matching files found in {WWW_DIR}")
         return
@@ -78,5 +78,5 @@ def compress_files():
     print(f"\nAll files combined into: {OUTPUT_HEADER_FILE}")
 
 
-if __name__ == "__main__":
-    compress_files()
+# PlatformIO executes extra scripts through SCons, outside __main__.
+compress_files()

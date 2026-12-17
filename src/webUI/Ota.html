@@ -17,6 +17,7 @@
 
     <div class="panel">
       <div class="panel-title">Manual OTA</div>
+      <div class="note" id="otaTarget">Firmware target unknown</div>
       <label for="fwFile">Firmware .ota</label>
       <input type="file" id="fwFile" accept=".ota" />
       <div class="progress-wrap">
@@ -30,30 +31,6 @@
         <button class="btn" id="uploadBtn">Upload Firmware</button>
       </div>
       <div class="note">Device will reboot automatically after a successful update.</div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">GitHub OTA</div>
-
-      <div class="actions-row actions">
-        <button class="btn btn-outline" id="checkGhBtn">Check Release</button>
-        <button class="btn" id="updateGhBtn">Update</button>
-      </div>
-
-      <div class="detailSplitter">Release Status</div>
-      <div class="kv">
-        <div class="kv-row"><span class="kv-key">State</span><span class="kv-val" id="ghState">--</span></div>
-        <div class="kv-row"><span class="kv-key">Update</span><span class="kv-val" id="ghUpdate">--</span></div>
-      </div>
-
-      <div class="progress-wrap">
-        <div class="progress-bar"><span id="ghBar"></span></div>
-        <div class="progress-label">
-          <span id="ghPct">0%</span>
-          <span id="ghBytes">--</span>
-        </div>
-      </div>
-      <div class="note" id="ghError">--</div>
     </div>
 
     <div class="panel">
@@ -141,53 +118,6 @@
       xhr.send(data);
     });
 
-    document.getElementById("checkGhBtn").addEventListener("click", async () => {
-      try {
-        const res = await fetch("/api/ota/github/check", { method: "POST" });
-        if (res.ok) alertToast("success", "Check started.");
-        else alertToast("error", "Check failed.");
-      } catch {
-        alertToast("error", "Check request failed.");
-      }
-    });
-
-    document.getElementById("updateGhBtn").addEventListener("click", async () => {
-      try {
-        const res = await fetch("/api/ota/github/update", { method: "POST" });
-        if (res.ok) alertToast("heat", "Update started.");
-        else alertToast("error", "Update request failed.");
-      } catch {
-        alertToast("error", "Update request failed.");
-      }
-    });
-
-    function setGhProgress(pct, bytesText) {
-      document.getElementById("ghBar").style.width = pct + "%";
-      document.getElementById("ghPct").textContent = pct + "%";
-      document.getElementById("ghBytes").textContent = bytesText || "--";
-    }
-
-    async function loadGhStatus() {
-      try {
-        const r = await fetch("/api/ota/github/status", { cache: "no-store" });
-        const j = await r.json();
-
-        document.getElementById("ghState").textContent = j.state_str || "--";
-        document.getElementById("ghUpdate").textContent = j.update_available ? "AVAILABLE" : "N/A";
-        document.getElementById("ghError").textContent = j.error || "--";
-
-        const pct = j.progress_pct || 0;
-        const bytes = (j.bytes_done || 0) + " / " + (j.bytes_total || 0) + " bytes";
-        setGhProgress(pct, bytes);
-
-        const updateBtn = document.getElementById("updateGhBtn");
-        const busy = j.state_str === "CHECKING" || j.state_str === "DOWNLOADING" || j.state_str === "APPLYING";
-        updateBtn.disabled = busy || !j.update_available;
-      } catch {}
-    }
-
-    loadGhStatus();
-    setInterval(loadGhStatus, 3000);
   </script>
   <script src="/footer.js"></script>
 </body>

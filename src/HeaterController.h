@@ -35,6 +35,7 @@ public:
   bool outputEnabled() const;
   uint32_t heatRampStartMs() const;
   bool heaterOn() const;
+  bool usingMqttTemp() const { return _mqttTempEnabled; }
   bool usingBmsFallback() const;
   float controlTempC() const;
   bool controlTempValid() const;
@@ -172,6 +173,7 @@ private:
   bool _heaterOn;
   bool _outputEnabled;
   bool _enabledEffective;
+  bool _mqttTempEnabled = false;
   bool _usingBmsFallback;
   float _controlTempC;
   bool _controlTempValid;

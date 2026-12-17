@@ -27,6 +27,9 @@ public:
   uint32_t lastRxMs() const;
   uint32_t lastConnectMs() const;
 
+  bool controlTempFresh();
+  float controlTempC() const { return _mqttTempC; }
+  uint32_t controlTempMs() const { return _mqttTempMs; }
   bool bmsHeatAllowed();
   bool bmsTempValid(uint32_t nowMs) const;
   float bmsTempC() const;
@@ -56,7 +59,16 @@ private:
   TempManager* _temps;
   PidAutotune* _autotune;
 
-  WiFiClient _net;
+  // PubSubClient reads one packet per loop but doesn't pass RETAIN to the callback.
+  struct PacketClient : WiFiClient {
+    using WiFiClient::read;
+    int header = -1;
+    int read() override {
+      const int byteRead = WiFiClient::read();
+      if (header < 0) header = byteRead;
+      return byteRead;
+    }
+  } _net;
   PubSubClient _client;
 
   bool _enabled;
@@ -68,6 +80,13 @@ private:
   String _baseTopic;
   uint16_t _keepaliveS;
   uint16_t _publishIntervalS;
+  String _mqttTempTopic;
+  String _mqttTempPath;
+  uint32_t _mqttTempTimeoutMs = 0;
+  uint32_t _mqttTempMs = 0;
+  float _mqttTempC = NAN;
+  // A retained delivery on subscribe has no trustworthy measurement time.
+  bool livePublish() const { return (_net.header & 0xF1) == 0x30; }
   String _bmsHeatTopic;
   String _bmsHeatPath;
   float _bmsHeatOn = 6.0f;

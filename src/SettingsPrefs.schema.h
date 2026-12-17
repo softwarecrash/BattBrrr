@@ -83,6 +83,10 @@
   X(UINT16, "gpio",      "manualInDebounce",   manualInDebounce, 50,              0,  1000) \
   \
   /* ---- MQTT section ---- */ \
+  X(BOOL,   "mqtt", "mqttTempEnable", mqttTempEnable, false, 0, 0) \
+  X(STRING, "mqtt", "mqttTempTopic",  mqttTempTopic,  "",    0, 0) \
+  X(STRING, "mqtt", "mqttTempPath",   mqttTempPath,   "",    0, 0) \
+  X(UINT16, "mqtt", "mqttTempAgeS",   mqttTempAgeS,   60,    1, 3600) \
   X(BOOL,   "mqtt",      "mqttEnable",         mqttEnable,       false,           0,     0) \
   X(STRING, "mqtt",      "mqttHost",           mqttHost,         "",              0,     0) \
   X(UINT16, "mqtt",      "mqttPort",           mqttPort,         1883,            1, 65535) \

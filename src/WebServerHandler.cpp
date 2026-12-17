@@ -187,6 +187,10 @@ void WebServerHandler::handleConfigGet(AsyncWebServerRequest* req) {
   doc["mqttLossMode"] = settings.get.mqttLossMode();
   doc["mqttTimeoutS"] = settings.get.mqttTimeoutS();
 
+  doc["mqttTempEnable"] = settings.get.mqttTempEnable();
+  doc["mqttTempTopic"] = settings.get.mqttTempTopic();
+  doc["mqttTempPath"] = settings.get.mqttTempPath();
+  doc["mqttTempAgeS"] = settings.get.mqttTempAgeS();
   doc["oneWirePin"] = settings.get.oneWirePin();
   doc["heaterOutPin"] = settings.get.heaterOutPin();
   doc["heaterOutInvert"] = settings.get.heaterOutInvert();
@@ -265,6 +269,16 @@ void WebServerHandler::handleConfigPost(AsyncWebServerRequest* req, const String
     return;
   }
 
+  if (doc["mqttTempEnable"] | settings.get.mqttTempEnable()) {
+    const String topic = doc["mqttTempTopic"] | String(settings.get.mqttTempTopic());
+    const int age = doc["mqttTempAgeS"] | int(settings.get.mqttTempAgeS());
+    if (!(doc["mqttEnable"] | settings.get.mqttEnable()) || !topic.length() ||
+        topic.indexOf('+') >= 0 || topic.indexOf('#') >= 0 || age < 1 || age > 3600) {
+      req->send(400, "application/json", "{\"success\":false,\"error\":\"Invalid MQTT temperature source\"}");
+      return;
+    }
+  }
+
   auto oldDevice = String(settings.get.deviceName());
   auto oldSsid = String(settings.get.wifiSsid0());
   auto oldPass = String(settings.get.wifiPass0());
@@ -319,6 +333,10 @@ void WebServerHandler::handleConfigPost(AsyncWebServerRequest* req, const String
   APPLY_IF("mqttLossMode", settings.set.mqttLossMode(v.as<int32_t>()));
   APPLY_IF("mqttTimeoutS", settings.set.mqttTimeoutS(v.as<uint16_t>()));
 
+  APPLY_IF("mqttTempEnable", settings.set.mqttTempEnable(v.as<bool>()));
+  APPLY_IF("mqttTempTopic", settings.set.mqttTempTopic(v.as<String>()));
+  APPLY_IF("mqttTempPath", settings.set.mqttTempPath(v.as<String>()));
+  APPLY_IF("mqttTempAgeS", settings.set.mqttTempAgeS(v.as<uint16_t>()));
   APPLY_IF("oneWirePin", settings.set.oneWirePin(v.as<int32_t>()));
   APPLY_IF("heaterOutPin", settings.set.heaterOutPin(v.as<int32_t>()));
   APPLY_IF("heaterOutInvert", settings.set.heaterOutInvert(v.as<bool>()));
@@ -377,9 +395,8 @@ void WebServerHandler::handleConfigPost(AsyncWebServerRequest* req, const String
   settings.save();
   if (hasSensors) {
     tempManager.applySensorOverrides(settings.get.sensorsJson(), settings);
-  } else {
-    tempManager.applySettings(settings);
   }
+  tempManager.applySettings(settings);
   heater.applySettings(settings);
   mqtt.applySettings(settings);
 

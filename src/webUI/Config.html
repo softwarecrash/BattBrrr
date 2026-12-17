@@ -170,6 +170,22 @@
 
       <details>
         <summary>Sensors</summary>
+        <label for="mqttTempEnable">Control temperature source</label>
+        <select id="mqttTempEnable">
+          <option value="0">Local sensors (DS18B20)</option>
+          <option value="1">MQTT temperature only</option>
+        </select>
+        <div data-show-when="mqttTempEnable:1">
+          <p>Enable MQTT and publish the battery temperature regularly in °C. Local sensors and the BMS temperature fallback are ignored.</p>
+          <label for="mqttTempTopic">Temperature topic</label>
+          <input type="text" id="mqttTempTopic" placeholder="battery/temperature" />
+          <label for="mqttTempPath">JSON path (leave blank for a plain number)</label>
+          <input type="text" id="mqttTempPath" placeholder="data.temperature" />
+          <label for="mqttTempAgeS">Stop heating after (seconds without a new reading)</label>
+          <input type="number" id="mqttTempAgeS" min="1" max="3600" step="1" />
+          <p>Heating stays off until a live reading arrives. Invalid readings and disconnects stop heating immediately.</p>
+        </div>
+        <div data-show-when="mqttTempEnable:0">
         <label for="oneWirePin">OneWire Pin</label>
         <input type="number" id="oneWirePin" step="1" />
 
@@ -188,6 +204,7 @@
           </div>
           <label for="sensorRescanMin">Rescan Interval (min)</label>
           <input type="number" id="sensorRescanMin" step="1" />
+        </div>
         </div>
       </details>
 
@@ -416,6 +433,7 @@
               <label for="bmsStatePath">BMS State JSON Path</label>
               <input type="text" id="bmsStatePath" placeholder="data.state" />
             </div>
+            <div data-show-when="mqttTempEnable:0">
             <div class="section-title">Temperature fallback (optional)</div>
             <label for="bmsFallback">Use BMS Temp Fallback</label>
             <select id="bmsFallback">
@@ -428,6 +446,7 @@
 
               <label for="bmsTempPath">BMS Temp JSON Path</label>
               <input type="text" id="bmsTempPath" placeholder="data.temp" />
+            </div>
             </div>
           </div>
         </div>
@@ -626,6 +645,10 @@
         setValue("minOnMs", c.minOnMs);
         setValue("minOffMs", c.minOffMs);
 
+        setValue("mqttTempEnable", c.mqttTempEnable ? 1 : 0);
+        setValue("mqttTempTopic", c.mqttTempTopic);
+        setValue("mqttTempPath", c.mqttTempPath);
+        setValue("mqttTempAgeS", c.mqttTempAgeS ?? 60);
         setValue("oneWirePin", c.oneWirePin);
         setValue("sensorPollMs", c.sensorPollMs);
         setValue("sensorFailCount", c.sensorFailCount);
@@ -704,6 +727,26 @@
 
     document.getElementById("configForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const mqttOnly = getValue("mqttTempEnable") === "1";
+      const tempTopic = getValue("mqttTempTopic").trim();
+      const tempAge = Number(getValue("mqttTempAgeS"));
+      if (mqttOnly) {
+        const base = getValue("mqttBaseTopic").trim().replace(/^\/+|\/+$/g, "");
+        const heaterRoot = (base ? base + "/" : "") + "heater/";
+        const ownTopic = ["state", "autotune", "event"].some(name =>
+          tempTopic === heaterRoot + name || tempTopic.startsWith(heaterRoot + name + "/"));
+        const problem = getValue("mqttEnable") !== "1" ? ["mqttEnable", "Enable MQTT first."] :
+          !getValue("mqttHost").trim() ? ["mqttHost", "Enter an MQTT broker."] :
+          ownTopic ? ["mqttTempTopic", "Use an external sensor topic, not this controller's telemetry."] :
+          !tempTopic || /[+#]/.test(tempTopic) ? ["mqttTempTopic", "Enter an exact temperature topic."] :
+          !Number.isInteger(tempAge) || tempAge < 1 || tempAge > 3600 ? ["mqttTempAgeS", "Enter a timeout from 1 to 3600 seconds."] : null;
+        if (problem) {
+          const field = document.getElementById(problem[0]);
+          field.closest("details").open = true;
+          field.focus();
+          return alertToast("error", problem[1]);
+        }
+      }
       const topicField = document.getElementById("bmsHeatTopic");
       const topic = topicField.value.trim();
       function showTriggerError(message) {
@@ -752,6 +795,10 @@
         minOnMs: Number(document.getElementById("minOnMs").value),
         minOffMs: Number(document.getElementById("minOffMs").value),
 
+        mqttTempEnable: mqttOnly,
+        mqttTempTopic: tempTopic,
+        mqttTempPath: getValue("mqttTempPath").trim(),
+        mqttTempAgeS: tempAge || 60,
         oneWirePin: Number(document.getElementById("oneWirePin").value),
         sensorPollMs: Number(document.getElementById("sensorPollMs").value),
         sensorFailCount: Number(document.getElementById("sensorFailCount").value),

@@ -84,6 +84,12 @@ Base topic: `mqttBaseTopic` (default `battbrrr`).
 | Subscribe | `<base>/heater/cmd/autotune_abort` | any | Abort autotune |
 | Subscribe | `<base>/heater/cmd/autotune_commit` | any | Save autotune result |
 
+### MQTT control temperature
+
+In Configuration → Sensors select MQTT temperature only, enable MQTT and set an exact topic and timeout (1–3600 s, default 60 s). Publish a fresh Celsius value such as `5.4` regularly, or use `data.temperature` for `{"data":{"temperature":5.4}}`. Use an external source, never the controller's own status. Age is measured from reception, so the publisher must not repeat stale measurements.
+
+OneWire and the BMS temperature fallback are disabled in this mode. Retained deliveries on subscription do not start heating. Missing, invalid or expired readings and detected disconnections block all heating modes. A new valid reading clears MQTT_TEMP_MISSING. Other interlocks still apply.
+
 ### BMS Inputs (MQTT)
 Configured via UI:
 Enable MQTT and BMS Inputs. For a charge current trigger, set `bmsHeatTopic` to an exact topic such as `battery/current`. Send a number in amps or set `bmsHeatPath` to `data.current` for `{"data":{"current":6}}`. Leave the topic empty to disable the trigger.

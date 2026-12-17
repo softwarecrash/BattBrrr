@@ -150,7 +150,16 @@ void HeaterController::applySettings(Settings& settings) {
   _cfg.outputType = outputTypeFromInt(settings.get.heaterOutType());
   _cfg.outputInvert = settings.get.heaterOutInvert();
   _cfg.outputPin = settings.get.heaterOutPin();
-  _cfg.oneWirePin = settings.get.oneWirePin();
+  if (_mqttTempEnabled != settings.get.mqttTempEnable()) {
+    _mqttTempEnabled = settings.get.mqttTempEnable();
+    _lastGoodControlTempMs = 0;
+    _primaryInvalidSinceMs = 0;
+    _hadValidPrimary = false;
+    _lastRunawaySampleMs = 0;
+    _runawayCount = 0;
+    _runawayHead = 0;
+  }
+  _cfg.oneWirePin = _mqttTempEnabled ? -1 : settings.get.oneWirePin();
   _cfg.pwmFreq = settings.get.pwmFreq();
   _cfg.pwmResolution = static_cast<uint8_t>(settings.get.pwmResolution());
   _cfg.windowMs = settings.get.windowMs();
@@ -524,7 +533,16 @@ void HeaterController::updateFaults(uint32_t nowMs, TempManager& temps, MqttBrid
   float primaryTemp = NAN;
   temps.getRoleTemp(SensorRole::BATTERY_PRIMARY, &primaryTemp, &primaryValid);
 
-  if (primaryValid) {
+  if (_mqttTempEnabled) {
+    _controlTempValid = mqtt.controlTempFresh();
+    _controlTempAgeMs = mqtt.controlTempMs() ? millis() - mqtt.controlTempMs() : 0;
+    if (_controlTempValid) {
+      _controlTempC = roundTempC(mqtt.controlTempC());
+    } else {
+      _controlTempStale = true;
+      setFault(FaultCode::MQTT_TEMP_MISSING, false, nowMs);
+    }
+  } else if (primaryValid) {
     _controlTempValid = true;
     _controlTempC = roundTempC(primaryTemp);
     _hadValidPrimary = true;
@@ -542,7 +560,7 @@ void HeaterController::updateFaults(uint32_t nowMs, TempManager& temps, MqttBrid
     if (_primaryInvalidSinceMs == 0) _primaryInvalidSinceMs = nowMs;
   }
 
-  if (!_controlTempValid) {
+  if (!_mqttTempEnabled && !_controlTempValid) {
     const uint32_t holdMs = 8000;
     if (_lastGoodControlTempMs != 0 && (nowMs - _lastGoodControlTempMs) <= holdMs) {
       _controlTempValid = true;
@@ -553,7 +571,7 @@ void HeaterController::updateFaults(uint32_t nowMs, TempManager& temps, MqttBrid
     }
   }
 
-  if (!_controlTempValid) {
+  if (!_mqttTempEnabled && !_controlTempValid) {
     const uint32_t bootGraceMs = 10000;
     const uint32_t invalidHoldMs = 3000;
     const bool inBootGrace = (nowMs - _bootMs) < bootGraceMs;
@@ -573,7 +591,7 @@ void HeaterController::updateFaults(uint32_t nowMs, TempManager& temps, MqttBrid
   bool secondaryValid = false;
   float secondaryTemp = NAN;
   temps.getRoleTemp(SensorRole::BATTERY_SECONDARY, &secondaryTemp, &secondaryValid);
-  if (_controlTempValid && secondaryValid) {
+  if (!_mqttTempEnabled && _controlTempValid && secondaryValid) {
     if (fabsf(_controlTempC - secondaryTemp) > _cfg.maxDeltaC) {
       setFault(FaultCode::PLAUSIBILITY_FAIL, true, nowMs);
     }
@@ -604,8 +622,9 @@ void HeaterController::updateFaults(uint32_t nowMs, TempManager& temps, MqttBrid
   bool runawayRateValid = false;
   float runawayRate = 0.0f;
   if (_cfg.runawayEnable && _controlTempValid) {
-    if (_lastRunawaySampleMs != temps.lastUpdateMs() && temps.lastUpdateMs() != 0) {
-      _lastRunawaySampleMs = temps.lastUpdateMs();
+    const uint32_t sampleMs = _mqttTempEnabled ? mqtt.controlTempMs() : temps.lastUpdateMs();
+    if (_lastRunawaySampleMs != sampleMs && sampleMs != 0) {
+      _lastRunawaySampleMs = sampleMs;
       pushRunawaySample(_lastRunawaySampleMs, _controlTempC);
     }
 
@@ -759,7 +778,7 @@ void HeaterController::loop(uint32_t nowMs, TempManager& temps, MqttBridge& mqtt
     _pidTempSlopeValid = false;
     _pidHeatDemandLatched = false;
     _hystState = false;
-    updateOutput(nowMs, 0.0f, !heatAllowed);
+    updateOutput(nowMs, 0.0f, !heatAllowed || (_mqttTempEnabled && faulted));
     return;
   }
 

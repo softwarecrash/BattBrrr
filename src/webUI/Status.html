@@ -38,6 +38,7 @@
 
     <div class="panel">
       <div class="panel-title">Temperatures</div>
+      <div id="mqttTempStatus" hidden></div>
       <div class="sensor-list" id="sensorList"></div>
     </div>
 
@@ -55,6 +56,7 @@
 
     <div class="panel">
       <div class="panel-title">Quick Control</div>
+      <div class="note" id="busNotice" hidden></div>
       <label for="modeSelect">Mode</label>
       <select id="modeSelect">
         <option value="IDLE">IDLE</option>
@@ -242,6 +244,15 @@
         const j = await r.json();
 
         const ctrl = j.controller || {};
+        const busNotice = document.getElementById("busNotice");
+        busNotice.textContent = ({
+          low_with_pullup: "OneWire stayed low even with the internal pull-up enabled.",
+          rises_with_pullup: "OneWire went high with the internal pull-up. Check the external pull-up and supply.",
+          unstable_with_pullup: "OneWire level fluctuated during the internal pull-up check.",
+          no_presence: "No OneWire response. Check sensor power, GPIO and wiring.",
+          no_valid_address: "OneWire response detected, but no valid sensor address. Check the data line."
+        })[j.temps?.onewire_status] || "";
+        busNotice.hidden = !busNotice.textContent;
         currentEnabled = ctrl.configured_enabled ?? !!ctrl.enabled;
         currentMode = ctrl.mode || "IDLE";
 
@@ -263,7 +274,7 @@
         if (Number.isFinite(controlTemp)) {
           lastControlTemp = controlTemp;
           lastControlTempTs = nowTs;
-        } else if (lastControlTemp != null && (nowTs - lastControlTempTs) < 10000) {
+        } else if (!ctrl.using_mqtt_temp && lastControlTemp != null && (nowTs - lastControlTempTs) < 10000) {
           controlTemp = lastControlTemp;
           held = true;
         }
@@ -273,7 +284,14 @@
         controlTempEl.textContent = Number.isFinite(controlTemp) ? controlTemp.toFixed(2) + " C" + (showStale ? " ~" : "") : "--";
         controlTempEl.className = "kv-val " + controlClass;
 
-        document.getElementById("sourceValue").textContent = ctrl.using_bms ? "BMS" : "DS18B20";
+        document.getElementById("sourceValue").textContent = ctrl.using_mqtt_temp ? "MQTT" : ctrl.using_bms ? "BMS" : "DS18B20";
+        const mqttTemp = document.getElementById("mqttTempStatus");
+        mqttTemp.hidden = !ctrl.using_mqtt_temp;
+        document.getElementById("rescanBtn").hidden = !!ctrl.using_mqtt_temp;
+        document.getElementById("sensorList").hidden = !!ctrl.using_mqtt_temp;
+        mqttTemp.textContent = Number.isFinite(controlTemp)
+          ? "MQTT · " + controlTemp.toFixed(2) + " °C · " + Math.floor(ctrl.control_temp_age_ms / 1000) + " s ago"
+          : "Heating off · Waiting for a valid MQTT temperature";
 
         const badge = document.getElementById("enabledBadge");
         badge.textContent = currentEnabled && ctrl.inhibit_reason === "bms_trigger" ? "BLOCKED BY BMS TRIGGER" : (ctrl.enabled ? "ENABLED" : "DISABLED");
@@ -290,7 +308,7 @@
         document.getElementById("toggleEnableBtn").textContent = currentEnabled ? "Disable" : "Enable";
         document.getElementById("modeSelect").value = ctrl.requested_mode || currentMode;
 
-        renderSensors((j.temps && j.temps.sensors) ? j.temps.sensors : [], targetC, hasFault);
+        if (!ctrl.using_mqtt_temp) renderSensors(j.temps?.sensors || [], targetC, hasFault);
       } catch (err) {
         console.error(err);
       }

@@ -80,6 +80,7 @@ String buildStatusJson(const StatusContext& ctx) {
 
     temps["last_update_ms"] = ctx.temps->lastUpdateMs();
     temps["last_scan_ms"] = ctx.temps->lastScanMs();
+    temps["onewire_status"] = ctx.temps->busStatus();
   }
 
   JsonObject controller = doc["controller"].to<JsonObject>();
@@ -110,6 +111,7 @@ String buildStatusJson(const StatusContext& ctx) {
     controller["control_temp_stale"] = ctx.heater->controlTempStale();
     controller["control_temp_held"] = ctx.heater->controlTempHeld();
     controller["control_temp_age_ms"] = ctx.heater->controlTempAgeMs();
+    controller["using_mqtt_temp"] = ctx.heater->usingMqttTemp();
     controller["using_bms"] = ctx.heater->usingBmsFallback();
     controller["inhibit_reason"] = ctx.heater->inhibitReason();
     controller["output_limit_reason"] = ctx.heater->outputLimitReason();
@@ -127,7 +129,7 @@ String buildStatusJson(const StatusContext& ctx) {
     JsonArray latchedArr = faults["latched"].to<JsonArray>();
     JsonArray activeArr = faults["active"].to<JsonArray>();
 
-    for (uint8_t i = 0; i <= static_cast<uint8_t>(FaultCode::CONFIG_INVALID); ++i) {
+    for (uint8_t i = 0; i <= static_cast<uint8_t>(FaultCode::MQTT_TEMP_MISSING); ++i) {
       const FaultCode code = static_cast<FaultCode>(i);
       const uint32_t bit = faultBit(code);
       if (latched & bit) latchedArr.add(faultCodeToString(code));

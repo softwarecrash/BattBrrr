@@ -43,6 +43,7 @@ public:
 
   uint32_t lastUpdateMs() const;
   uint32_t lastScanMs() const;
+  const char* busStatus() const { return _busStatus; }
 
   const std::vector<Sensor>& sensors() const;
 
@@ -54,6 +55,8 @@ public:
 
 private:
   void ensureBus(Settings& settings);
+  void scanBus(uint32_t nowMs);
+  const char* _busStatus = "not_scanned";
   void loadConfigFromJson(const String& json);
   bool parseAddress(const String& id, uint8_t out[8]) const;
   String addressToString(const uint8_t address[8]) const;

@@ -108,6 +108,21 @@ void MqttBridge::applySettings(Settings& settings) {
   _keepaliveS = settings.get.mqttKeepaliveS();
   _publishIntervalS = settings.get.mqttPublishS();
 
+  _mqttTempTopic = settings.get.mqttTempEnable() ? String(settings.get.mqttTempTopic()) : String();
+  // Never feed our own published telemetry back into temperature control.
+  const auto ownTopic = [&](const char* suffix) {
+    const String root = buildTopic(suffix);
+    return _mqttTempTopic == root || _mqttTempTopic.startsWith(root + "/");
+  };
+  if (ownTopic("heater/state") || ownTopic("heater/autotune") || ownTopic("heater/event")) {
+    _mqttTempTopic = "";
+  }
+  _mqttTempPath = settings.get.mqttTempPath();
+  _mqttTempTimeoutMs = settings.get.mqttTempAgeS() * 1000UL;
+  _mqttTempC = NAN;
+  _mqttTempMs = 0;
+  _client.setSocketTimeout(_mqttTempTopic.length() ? 1 : MQTT_SOCKET_TIMEOUT);
+
   _bmsEnable = settings.get.bmsEnable();
   _bmsHeatTopic = settings.get.bmsHeatTopic();
   _bmsHeatPath = settings.get.bmsHeatPath();
@@ -133,17 +148,24 @@ void MqttBridge::loop(uint32_t nowMs) {
   }
 
   if (WiFi.status() != WL_CONNECTED) {
+    _mqttTempC = NAN;
     return;
   }
 
   if (!_client.connected()) {
+    // Let the controller switch off before a potentially blocking reconnect.
+    if (isfinite(_mqttTempC)) {
+      _mqttTempC = NAN;
+      return;
+    }
     if (_lastConnectedMs != 0 && _lastDisconnectMs == 0) {
       _lastDisconnectMs = nowMs;
     }
     connectIfNeeded(nowMs);
   } else {
     _lastDisconnectMs = 0;
-    _client.loop();
+    _net.header = -1;
+    if (!_client.loop()) _mqttTempC = NAN;
   }
 
   publishState(nowMs);
@@ -191,6 +213,7 @@ void MqttBridge::subscribeTopics() {
   _client.subscribe(buildTopic("heater/cmd/autotune_abort").c_str());
   _client.subscribe(buildTopic("heater/cmd/autotune_commit").c_str());
 
+  if (_mqttTempTopic.length()) _client.subscribe(_mqttTempTopic.c_str());
   if (_bmsEnable && _bmsHeatTopic.length()) {
     _client.subscribe(_bmsHeatTopic.c_str());
   }
@@ -279,6 +302,21 @@ void MqttBridge::handleMessage(char* topic, uint8_t* payload, unsigned int lengt
   }
   payloadStr.trim();
 
+  const bool tempMessage = _mqttTempTopic.length() && topicStr == _mqttTempTopic;
+  if (tempMessage && livePublish()) {
+    String value;
+    const bool found = extractJsonPath(payloadStr, _mqttTempPath, &value);
+    value.trim();
+    char* end = nullptr;
+    const float temp = strtof(value.c_str(), &end);
+    _mqttTempC = NAN;
+    if (found && value.length() && end == value.c_str() + value.length() &&
+        isfinite(temp) && temp >= -55.0f && temp <= 125.0f) {
+      _mqttTempC = temp;
+      _mqttTempMs = millis();
+    }
+  }
+
   const bool heatMessage = _bmsEnable && topicStr == _bmsHeatTopic;
   if (heatMessage) {
     String value;
@@ -330,7 +368,7 @@ void MqttBridge::handleMessage(char* topic, uint8_t* payload, unsigned int lengt
     return;
   }
 
-  if (heatMessage || (_bmsEnable && topicStr == _bmsStateTopic)) return;
+  if (tempMessage || heatMessage || (_bmsEnable && topicStr == _bmsStateTopic)) return;
   if (!_controller || !_settings) return;
 
   if (topicStr == buildTopic("heater/cmd/enable")) {
@@ -538,6 +576,11 @@ uint32_t MqttBridge::lastRxMs() const {
 
 uint32_t MqttBridge::lastConnectMs() const {
   return _lastConnectedMs;
+}
+
+bool MqttBridge::controlTempFresh() {
+  if (millis() - _mqttTempMs >= _mqttTempTimeoutMs) _mqttTempC = NAN;
+  return isfinite(_mqttTempC);
 }
 
 bool MqttBridge::bmsHeatAllowed() {

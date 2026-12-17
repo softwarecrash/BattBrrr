@@ -87,10 +87,13 @@ void TempManager::applySettings(Settings& settings) {
 }
 
 void TempManager::ensureBus(Settings& settings) {
-  const int32_t pin = settings.get.oneWirePin();
+  const int32_t pin = settings.get.mqttTempEnable() ? -1 : settings.get.oneWirePin();
   if (pin == _oneWirePin) return;
 
+  updatePresence({});
   _oneWirePin = pin;
+  _conversionInFlight = false;
+  _busStatus = "not_scanned";
   _dallas.reset();
   _oneWire.reset();
 
@@ -107,8 +110,6 @@ void TempManager::ensureBus(Settings& settings) {
   TEMP_LOG(String("[TEMP] Init OneWire on GPIO ") + String(_oneWirePin));
   _oneWire.reset(new OneWire(_oneWirePin));
   _dallas.reset(new DallasTemperature(_oneWire.get()));
-  _dallas->begin();
-  _dallas->setResolution(12);
   _conversionWaitMs = conversionMsForResolution(12);
   _dallas->setWaitForConversion(false);
   _dallas->setCheckForConversion(true);
@@ -126,46 +127,8 @@ void TempManager::loop(uint32_t nowMs) {
     }
   }
 
-  if (_rescanPending) {
-    _rescanPending = false;
-    _lastScanMs = nowMs;
-    std::vector<String> presentIds;
-    const uint8_t count = _dallas->getDeviceCount();
-    TEMP_LOG(String("[TEMP] Rescan -> found devices: ") + String(count));
-    for (uint8_t i = 0; i < count; ++i) {
-      uint8_t addr[8] = {};
-      if (_dallas->getAddress(addr, i)) {
-        presentIds.push_back(addressToString(addr));
-        TEMP_LOG(String("[TEMP] Device ") + String(i) + ": " + presentIds.back());
-        bool known = false;
-        for (auto& sensor : _sensors) {
-          if (sensor.id == presentIds.back()) {
-            known = true;
-            sensor.present = true;
-            break;
-          }
-        }
-        if (!known) {
-          Sensor sensor = {};
-          memcpy(sensor.address, addr, sizeof(sensor.address));
-          sensor.id = presentIds.back();
-          sensor.name = sensor.id;
-          sensor.role = SensorRole::UNUSED;
-          sensor.offsetC = 0.0f;
-          sensor.present = true;
-          sensor.valid = false;
-          sensor.tempC = NAN;
-          resetFilterState(sensor);
-          sensor.lastGoodTempC = NAN;
-          sensor.lastGoodMs = 0;
-          sensor.errorStreak = 0;
-          sensor.errorTotal = 0;
-          sensor.lastReadMs = 0;
-          _sensors.push_back(sensor);
-        }
-      }
-    }
-    updatePresence(presentIds);
+  if (_rescanPending && !_conversionInFlight) {
+    scanBus(nowMs);
   }
 
   if (_conversionInFlight) {
@@ -252,12 +215,21 @@ void TempManager::requestRescan() {
 
 bool TempManager::rescanNow(Settings& settings) {
   if (!_dallas) return false;
-  _rescanPending = false;
-  _lastScanMs = millis();
+  if (_conversionInFlight) return false;
+  scanBus(millis());
+  autoAssignPrimaryIfNeeded(settings);
+  return true;
+}
 
+void TempManager::scanBus(uint32_t nowMs) {
+  _rescanPending = false;
+  _lastScanMs = nowMs;
+  // getDeviceCount() only reports the devices seen at the last begin().
+  _dallas->begin();
+  _dallas->setResolution(12);
   std::vector<String> presentIds;
   const uint8_t count = _dallas->getDeviceCount();
-  TEMP_LOG(String("[TEMP] Manual rescan -> found devices: ") + String(count));
+  TEMP_LOG(String("[TEMP] Rescan -> found devices: ") + String(count));
   for (uint8_t i = 0; i < count; ++i) {
     uint8_t addr[8] = {};
     if (_dallas->getAddress(addr, i)) {
@@ -293,8 +265,27 @@ bool TempManager::rescanNow(Settings& settings) {
   }
 
   updatePresence(presentIds);
-  autoAssignPrimaryIfNeeded(settings);
-  return true;
+  if (!presentIds.empty()) {
+    _busStatus = "detected";
+  } else {
+    const bool pulse = _oneWire->reset();
+    if (digitalRead(_oneWirePin) == LOW) {
+      // Probe only as an input. Never drive a potentially shorted bus high.
+      pinMode(_oneWirePin, INPUT_PULLUP);
+      delayMicroseconds(1000);
+      unsigned highSamples = 0;
+      for (unsigned i = 0; i < 10; ++i) {
+        highSamples += digitalRead(_oneWirePin) == HIGH;
+        delayMicroseconds(100);
+      }
+      pinMode(_oneWirePin, INPUT);
+      if (highSamples == 0) _busStatus = "low_with_pullup";
+      else if (highSamples == 10) _busStatus = "rises_with_pullup";
+      else _busStatus = "unstable_with_pullup";
+    } else {
+      _busStatus = pulse ? "no_valid_address" : "no_presence";
+    }
+  }
 }
 
 void TempManager::updatePresence(const std::vector<String>& presentIds) {

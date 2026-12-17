@@ -96,6 +96,7 @@ const char* faultCodeToString(FaultCode code) {
     case FaultCode::STUCK_ON_NO_HEAT: return "STUCK_ON_NO_HEAT";
     case FaultCode::THERMAL_RUNAWAY: return "THERMAL_RUNAWAY";
     case FaultCode::MQTT_TIMEOUT: return "MQTT_TIMEOUT";
+    case FaultCode::MQTT_TEMP_MISSING: return "MQTT_TEMP_MISSING";
     case FaultCode::CONFIG_INVALID: return "CONFIG_INVALID";
     default: return "UNKNOWN";
   }

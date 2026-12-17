@@ -53,7 +53,8 @@ enum class FaultCode : uint8_t {
   STUCK_ON_NO_HEAT = 3,
   THERMAL_RUNAWAY = 4,
   MQTT_TIMEOUT = 5,
-  CONFIG_INVALID = 6
+  CONFIG_INVALID = 6,
+  MQTT_TEMP_MISSING = 7
 };
 
 const char* modeToString(ControlMode mode);

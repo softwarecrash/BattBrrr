@@ -598,7 +598,8 @@ void HeaterController::updateFaults(uint32_t nowMs, TempManager& temps, MqttBrid
   }
 
   if (mqtt.isTimedOut(nowMs) && _cfg.mqttLossMode == FailsafeMode::OFF) {
-    setFault(FaultCode::MQTT_TIMEOUT, true, nowMs);
+    // Block heating during the outage; re-evaluate all interlocks on reconnect.
+    setFault(FaultCode::MQTT_TIMEOUT, false, nowMs);
   }
 
   if (_controlTempValid && _appliedPct >= _cfg.stuckOnPct) {

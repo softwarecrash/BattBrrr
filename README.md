@@ -42,6 +42,7 @@
 - Stuck-on / no-heat detection (latched)
 - Thermal runaway detection (latched)
 - Config invalid -> heater off
+- MQTT loss mode Off blocks heating during a broker timeout. Reconnecting clears MQTT_TIMEOUT automatically. Temperature validity, BMS permissions and other faults still apply.
 
 ## PID Autotune
 - Fully automatic, minutes-scale safe for slow thermal systems
